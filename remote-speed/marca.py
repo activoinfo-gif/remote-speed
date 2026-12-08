@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Aplica a marca Remote Speed no codigo-fonte antes de compilar.
+
+Roda no GitHub Actions logo depois do checkout (com submodulos).
+Mantem o codigo do repositorio igual ao original do RustDesk, o que facilita
+puxar atualizacoes de seguranca do projeto original.
+
+Licenca: este programa e um trabalho derivado do RustDesk (AGPL-3.0).
+O aviso de copyright original e o link para o codigo-fonte ficam na tela "Sobre".
+"""
+import re
+import shutil
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+MARCA = Path(__file__).resolve().parent / "marca"
+
+APP = "RemoteSpeed"            # nome tecnico: pasta, servico, registro (sem espaco)
+NOME = "Remote Speed"          # nome que o cliente ve
+EMPRESA = "RN InfoCell"
+DOMINIO = "remoto.rninfocell.com.br"
+CHAVE = "GjCaJjmjepOswWfecFrd4iT+sGfUIMZzkIlm6BQwtC0="
+SITE = f"https://{DOMINIO}"
+CODIGO = "https://github.com/activoinfo-gif/remote-speed"
+
+erros = []
+
+
+def troca(caminho, antigo, novo, obrigatorio=True, todas=False):
+    p = RAIZ / caminho
+    s = p.read_text(encoding="utf-8")
+    if antigo not in s:
+        if novo in s:
+            return  # ja aplicado
+        if obrigatorio:
+            erros.append(f"{caminho}: nao achei {antigo!r}")
+        return
+    s = s.replace(antigo, novo) if todas else s.replace(antigo, novo, 1)
+    p.write_text(s, encoding="utf-8")
+
+
+def troca_re(caminho, padrao, novo):
+    p = RAIZ / caminho
+    s = p.read_text(encoding="utf-8")
+    s2, n = re.subn(padrao, novo, s)
+    if n == 0 and novo not in s:
+        erros.append(f"{caminho}: padrao nao encontrado {padrao!r}")
+    p.write_text(s2, encoding="utf-8")
+
+
+# 1) Nome do aplicativo, servidor e chave (biblioteca hbb_common)
+cfg = "libs/hbb_common/src/config.rs"
+troca(cfg, 'RwLock::new("RustDesk".to_owned())', f'RwLock::new("{APP}".to_owned())')
+troca_re(cfg, r'pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[[^\]]*\];',
+         f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{DOMINIO}"];')
+troca_re(cfg, r'pub const RS_PUB_KEY: &str = "[^"]*";', f'pub const RS_PUB_KEY: &str = "{CHAVE}";')
+
+# 2) Painel (API) padrao
+troca("src/common.rs", '"https://admin.rustdesk.com".to_owned()', f'"{SITE}".to_owned()')
+
+# 3) Textos das telas: troca RustDesk so no texto traduzido, nunca na chave
+lin = re.compile(r'^(\s*\("(?:[^"\\]|\\.)*",\s*")((?:[^"\\]|\\.)*)("\),?\s*)$')
+for f in sorted((RAIZ / "src/lang").glob("*.rs")):
+    linhas = f.read_text(encoding="utf-8").split("\n")
+    for i, l in enumerate(linhas):
+        m = lin.match(l)
+        if m and "RustDesk" in m.group(2):
+            linhas[i] = m.group(1) + m.group(2).replace("RustDesk", NOME) + m.group(3)
+    f.write_text("\n".join(linhas), encoding="utf-8")
+
+# 4) Telas em Flutter
+troca("flutter/lib/desktop/widgets/tabbar_widget.dart", '"RustDesk",', f'"{NOME}",')
+dsp = "flutter/lib/desktop/pages/desktop_setting_page.dart"
+troca(dsp, "launchUrlString('https://rustdesk.com/privacy.html');", f"launchUrlString('{SITE}/baixar/');")
+troca(dsp, "launchUrlString('https://rustdesk.com');", f"launchUrlString('{SITE}/baixar/');")
+troca(dsp,
+      "'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\\n$license'",
+      "'" + NOME + " © ${DateTime.now().toString().substring(0, 4)} " + EMPRESA + "\\n"
+      "Baseado no RustDesk, Copyright © Purslane Tech Pte. Ltd.\\n"
+      "Licença AGPL-3.0 — código-fonte: " + CODIGO + "\\n$license'")
+troca("flutter/lib/desktop/pages/install_page.dart", "'https://rustdesk.com/privacy.html'", f"'{SITE}/baixar/'", todas=True)
+
+# 5) Dados do .exe (Propriedades > Detalhes no Windows)
+rc = "flutter/windows/runner/Runner.rc"
+troca(rc, '"Purslane Tech Pte. Ltd."', f'"{EMPRESA}"')
+troca(rc, '"RustDesk Remote Desktop"', f'"{NOME} - Acesso Remoto"')
+troca_re(rc, r'VALUE "LegalCopyright", "[^"]*"',
+         f'VALUE "LegalCopyright", "{NOME} (c) {EMPRESA} - baseado no RustDesk (AGPL-3.0)"')
+troca(rc, 'VALUE "ProductName", "RustDesk"', f'VALUE "ProductName", "{NOME}"')
+troca("Cargo.toml", 'ProductName = "RustDesk"', f'ProductName = "{NOME}"')
+troca("Cargo.toml", 'FileDescription = "RustDesk Remote Desktop"', f'FileDescription = "{NOME} - Acesso Remoto"')
+troca_re("Cargo.toml", r'LegalCopyright = "[^"]*"',
+         f'LegalCopyright = "{NOME} (c) {EMPRESA} - baseado no RustDesk (AGPL-3.0)"')
+
+# 6) Icones e logo
+copias = {
+    "icon.ico": ["res/icon.ico", "res/tray-icon.ico", "flutter/windows/runner/resources/app_icon.ico"],
+    "icon.png": ["res/icon.png", "flutter/assets/icon.png"],
+    "32x32.png": ["res/32x32.png"],
+    "64x64.png": ["res/64x64.png"],
+    "128x128.png": ["res/128x128.png"],
+    "128x128@2x.png": ["res/128x128@2x.png"],
+    "logo.png": ["flutter/assets/logo.png"],
+}
+for origem, destinos in copias.items():
+    for d in destinos:
+        shutil.copyfile(MARCA / origem, RAIZ / d)
+
+if erros:
+    print("ERROS ao aplicar a marca:")
+    for e in erros:
+        print(" -", e)
+    sys.exit(1)
+print(f"Marca {NOME} aplicada.")

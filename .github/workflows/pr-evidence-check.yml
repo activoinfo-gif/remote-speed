@@ -3,9 +3,9 @@ name: PR evidence check
 # pull_request_target is needed to label and comment on PRs from forks.
 # This workflow must never check out or run code from the PR: it only reads
 # the PR description and file list through the API.
+# Remote Speed: so roda manualmente (gatilhos automaticos do projeto original desligados)
 on:
-  pull_request_target:
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   issues: write

@@ -1,9 +1,7 @@
 name: Flutter Nightly Build
 
+# Remote Speed: so roda manualmente (gatilhos automaticos do projeto original desligados)
 on:
-  schedule:
-    # schedule build every night
-    - cron: "0 0 * * *"
   workflow_dispatch:
 
 jobs:
