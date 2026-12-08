@@ -27,9 +27,19 @@ CODIGO = "https://github.com/activoinfo-gif/remote-speed"
 erros = []
 
 
+def ler(p):
+    with open(p, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def gravar(p, s):
+    with open(p, "w", encoding="utf-8", newline="") as f:
+        f.write(s)
+
+
 def troca(caminho, antigo, novo, obrigatorio=True, todas=False):
     p = RAIZ / caminho
-    s = p.read_text(encoding="utf-8")
+    s = ler(p)
     if antigo not in s:
         if novo in s:
             return  # ja aplicado
@@ -37,16 +47,16 @@ def troca(caminho, antigo, novo, obrigatorio=True, todas=False):
             erros.append(f"{caminho}: nao achei {antigo!r}")
         return
     s = s.replace(antigo, novo) if todas else s.replace(antigo, novo, 1)
-    p.write_text(s, encoding="utf-8")
+    gravar(p, s)
 
 
 def troca_re(caminho, padrao, novo):
     p = RAIZ / caminho
-    s = p.read_text(encoding="utf-8")
+    s = ler(p)
     s2, n = re.subn(padrao, novo, s)
     if n == 0 and novo not in s:
         erros.append(f"{caminho}: padrao nao encontrado {padrao!r}")
-    p.write_text(s2, encoding="utf-8")
+    gravar(p, s2)
 
 
 # 1) Nome do aplicativo, servidor e chave (biblioteca hbb_common)
@@ -62,12 +72,12 @@ troca("src/common.rs", '"https://admin.rustdesk.com".to_owned()', f'"{SITE}".to_
 # 3) Textos das telas: troca RustDesk so no texto traduzido, nunca na chave
 lin = re.compile(r'^(\s*\("(?:[^"\\]|\\.)*",\s*")((?:[^"\\]|\\.)*)("\),?\s*)$')
 for f in sorted((RAIZ / "src/lang").glob("*.rs")):
-    linhas = f.read_text(encoding="utf-8").split("\n")
+    linhas = ler(f).split("\n")
     for i, l in enumerate(linhas):
         m = lin.match(l)
         if m and "RustDesk" in m.group(2):
             linhas[i] = m.group(1) + m.group(2).replace("RustDesk", NOME) + m.group(3)
-    f.write_text("\n".join(linhas), encoding="utf-8")
+    gravar(f, "\n".join(linhas))
 
 # 4) Telas em Flutter
 troca("flutter/lib/desktop/widgets/tabbar_widget.dart", '"RustDesk",', f'"{NOME}",')
