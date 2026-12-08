@@ -65,6 +65,11 @@ troca(cfg, 'RwLock::new("RustDesk".to_owned())', f'RwLock::new("{APP}".to_owned(
 troca_re(cfg, r'pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[[^\]]*\];',
          f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{DOMINIO}"];')
 troca_re(cfg, r'pub const RS_PUB_KEY: &str = "[^"]*";', f'pub const RS_PUB_KEY: &str = "{CHAVE}";')
+# Tema escuro como padrao (o cliente ainda pode trocar nas configuracoes)
+troca(cfg,
+      'pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();',
+      'pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = '
+      'RwLock::new(HashMap::from([("theme".to_owned(), "dark".to_owned())]));')
 
 # 2) Painel (API) padrao
 troca("src/common.rs", '"https://admin.rustdesk.com".to_owned()', f'"{SITE}".to_owned()')
