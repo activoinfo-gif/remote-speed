@@ -12,16 +12,21 @@ Combinado com o Ricardo em 09/12/2026.
 | 6 meses | R$ 40,00 | R$ 720,00 | R$ 1.200,00 | R$ 2.400,00 |
 | 12 meses | R$ 30,00 | R$ 1.080,00 | R$ 1.800,00 | R$ 3.600,00 |
 
-- "Máquina" é o computador do técnico que **acessa**. O computador do cliente final, que só recebe o acesso, não precisa de licença.
+- "Máquina" é **qualquer computador com o Remote Speed**: tanto o do técnico, que acessa, quanto o do cliente, que é acessado. Cada um ocupa uma vaga.
+- O computador acessado pode ter **licença própria** ou receber uma **vaga cedida** pelo dono de uma licença, no painel dele, entre as vagas disponíveis.
+- Só há acesso sem limite quando **os dois lados** estão licenciados.
 - Pix com o mesmo desconto do Tech Assist (10%); cartão no preço cheio.
 - Cada licença paga tem **painel próprio** para administrar as máquinas e os computadores atendidos.
 
 **Uso grátis (sem chave):**
 
 - Sem painel de administração.
-- Cada sessão de acesso dura no máximo **10 minutos**.
-- Depois da 1ª sessão: espera de **20 minutos**. Depois da 2ª: **40**. Depois da 3ª: **80**. A espera dobra a cada sessão.
-- O ciclo **zera 24 horas** depois da primeira sessão do ciclo.
+- Cada sessão dura no máximo **10 minutos**.
+- **Técnico sem licença**, ou seja, o computador que acessa:
+  - depois da 1ª sessão, espera de **20 minutos**; depois da 2ª, **40**; depois da 3ª, **80**. A espera dobra a cada sessão;
+  - o ciclo **zera 24 horas** depois da primeira sessão.
+- **Computador acessado sem licença**, mesmo que o técnico seja pago: 10 minutos de uso e **20 minutos de espera, sempre** (sem dobrar).
+- Se os dois lados forem grátis, vale a regra mais restrita (a espera que dobra).
 - O controle fica no servidor, não no computador, para não ser burlado apagando arquivos.
 
 **Venda:** junto com o Tech Assist (rn.rninfocell.com.br), adicionando o produto Remote Speed à página existente, com links entre as páginas.
@@ -37,7 +42,10 @@ Combinado com o Ricardo em 09/12/2026.
    - `ativar`: confere a chave com a chave pública e conta as máquinas já ativadas.
      Se couber, registra a máquina e devolve um comprovante assinado pelo servidor, que vale 7 dias e é renovado sozinho.
    - `liberar` e `desativar`: o dono libera uma vaga para trocar de computador.
-   - `gratis/iniciar` e `gratis/encerrar`: controlam os 10 minutos e a espera crescente por ID da máquina.
+   - `ceder`: o dono, pelo painel, coloca um computador de cliente (pelo ID) em uma das vagas livres.
+   - `sessao/iniciar` e `sessao/encerrar`: recebem o ID dos dois lados, conferem as licenças e devolvem o tempo permitido.
+     O limite e a espera são registrados por ID de cada lado (dobrando para o técnico grátis, fixa de 20 min para o acessado grátis).
+     O lado acessado também confere com o servidor, para que um programa alterado no lado do técnico não fure o limite.
    - Na primeira ativação, cria a conta do dono no painel, com acesso só aos computadores dele.
 
 3. **Programa (fork)**:
