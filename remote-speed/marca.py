@@ -40,6 +40,9 @@ def gravar(p, s):
 def troca(caminho, antigo, novo, obrigatorio=True, todas=False):
     p = RAIZ / caminho
     s = ler(p)
+    if antigo not in s and "\n" in antigo and "\r\n" in s:
+        # checkout no Windows usa CRLF
+        antigo, novo = antigo.replace("\n", "\r\n"), novo.replace("\n", "\r\n")
     if antigo not in s:
         if novo in s:
             return  # ja aplicado
