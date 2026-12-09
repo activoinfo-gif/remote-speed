@@ -1,10 +1,11 @@
 // Remote Speed: aviso de backup preventivo agendado pela loja.
-// A cada 5 minutos pergunta ao servidor se há backup na hora para este computador.
+// A cada minuto pergunta ao servidor se há backup na hora para este computador.
 // Se houver, traz a janela para frente e pede autorização ao cliente.
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:window_manager/window_manager.dart';
@@ -15,8 +16,8 @@ bool _mostrando = false;
 
 void iniciarAvisoBackup(BuildContext Function() contexto) {
   _timer?.cancel();
-  Future.delayed(const Duration(seconds: 40), () => _verificar(contexto));
-  _timer = Timer.periodic(const Duration(minutes: 5), (_) => _verificar(contexto));
+  Future.delayed(const Duration(seconds: 15), () => _verificar(contexto));
+  _timer = Timer.periodic(const Duration(minutes: 1), (_) => _verificar(contexto));
 }
 
 Future<Map<String, dynamic>?> _post(String rota, Map<String, dynamic> corpo) async {
@@ -40,13 +41,15 @@ Future<void> _verificar(BuildContext Function() contexto) async {
   _mostrando = true;
   try {
     try {
+      if (await windowManager.isMinimized()) await windowManager.restore();
       await windowManager.show();
       await windowManager.focus();
     } catch (_) {}
     final pastas = (r['pastas'] as List).map((e) => e.toString()).toList();
     final nota = (r['nota'] ?? '').toString();
     final loja = (r['loja'] ?? '').toString();
-    final ctx = contexto();
+    final ctx = _contexto(contexto);
+    if (ctx == null) throw 'sem tela disponivel para o aviso';
     final resposta = await showDialog<bool>(
       context: ctx,
       barrierDismissible: false,
@@ -85,8 +88,8 @@ Future<void> _verificar(BuildContext Function() contexto) async {
       'resultado': resposta == true ? 'autorizado' : 'recusado',
     });
     if (resposta == true) {
-      final c2 = contexto();
-      await showDialog(
+      final c2 = _contexto(contexto);
+      if (c2 != null) await showDialog(
         context: c2,
         builder: (c) => AlertDialog(
           title: const Text('Obrigado!'),
@@ -95,7 +98,25 @@ Future<void> _verificar(BuildContext Function() contexto) async {
         ),
       );
     }
+  } catch (e) {
+    // Avisa a loja que o aviso não pôde ser mostrado (aparece no histórico da agenda).
+    await _post('backup/resultado', {
+      'id': id,
+      'agenda': r['agenda'],
+      'resultado': 'falhou',
+      'detalhe': 'aviso nao exibido: ${e.toString().split('\n').first}',
+    });
   } finally {
     _mostrando = false;
   }
+}
+
+BuildContext? _contexto(BuildContext Function() contexto) {
+  final g = globalKey.currentContext;
+  if (g != null && g.mounted) return g;
+  try {
+    final c = contexto();
+    if (c.mounted) return c;
+  } catch (_) {}
+  return null;
 }

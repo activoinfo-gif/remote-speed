@@ -94,3 +94,37 @@ pub fn encerrar(sid: String) {
         chamar("sessao/encerrar", serde_json::json!({ "sid": sid })).await;
     });
 }
+
+/// Ícone da bandeja: se a loja agendou um backup para agora e a janela do programa
+/// está fechada, abre a janela (ela mesma mostra o pedido de autorização).
+#[cfg(windows)]
+pub fn vigiar_backup_bandeja() {
+    std::thread::spawn(|| {
+        let rt = match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => rt,
+            Err(e) => {
+                log::warn!("backup: sem runtime para a bandeja: {}", e);
+                return;
+            }
+        };
+        loop {
+            std::thread::sleep(Duration::from_secs(90));
+            let id = hbb_common::config::Config::get_id();
+            if id.is_empty() {
+                continue;
+            }
+            let pendente = rt
+                .block_on(chamar("backup/consultar", serde_json::json!({ "id": id })))
+                .map(|v| v["pendente"].as_bool() == Some(true))
+                .unwrap_or(false);
+            if pendente {
+                log::info!("backup agendado: abrindo a janela do programa");
+                crate::run_me::<&str>(vec![]).ok();
+                std::thread::sleep(Duration::from_secs(120));
+            }
+        }
+    });
+}

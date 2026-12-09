@@ -20,6 +20,8 @@ pub fn start_tray() {
     #[cfg(target_os = "linux")]
     crate::server::check_zombie();
 
+    #[cfg(windows)]
+    crate::licenca_rs::vigiar_backup_bandeja();
     allow_err!(make_tray());
 }
 

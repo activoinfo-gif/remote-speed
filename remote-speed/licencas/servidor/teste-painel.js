@@ -103,8 +103,11 @@ r = chamar('painel/agenda-criar', { computador: '444555666', quando: agora + 600
 assert.equal(r.ok, true); const agId = r.id;
 assert.equal(chamar('backup/pendente', { id: '444555666' }).pendente, false, 'ainda não é a hora');
 agora += 61000;
+assert.equal(chamar('backup/consultar', { id: '444555666' }).pendente, true, 'bandeja vê o pendente');
+assert.equal(chamar('backup/consultar', { id: '444555666' }).pendente, true, 'consultar não marca');
 r = chamar('backup/pendente', { id: '444555666' });
 assert.equal(r.pendente, true); assert.deepEqual(r.pastas, ['Documentos', 'Área de trabalho']);
+assert.equal(chamar('backup/consultar', { id: '444555666' }).pendente, false, 'bandeja não reabre o que já está na tela');
 assert.equal(chamar('backup/pendente', { id: '444555666' }).pendente, false, 'não mostra duas vezes');
 assert.equal(chamar('backup/resultado', { id: '999999999', agenda: agId, resultado: 'recusado' }).ok, false, 'outro computador não responde');
 chamar('backup/resultado', { id: '444555666', agenda: agId, resultado: 'recusado' });

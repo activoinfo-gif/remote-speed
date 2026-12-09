@@ -119,6 +119,13 @@ module.exports = function criarAgenda({ db, q, R, acoes, sessaoDe, semSessao }) 
     const lic = q.licencaDaMaquina.get(it.computador);
     return [200, { ok: true, pendente: true, agenda: it.id, pastas: JSON.parse(it.pastas), nota: it.nota || '', loja: lic ? lic.email : '', tentativa: (it.tentativas || 0) + 1 }];
   };
+  // Só consulta (não marca como exibido): usado pelo ícone da bandeja para abrir a janela do programa.
+  acoes['backup/consultar'] = ({ id }, ctx) => {
+    if (!R.idValido(id)) return [400, { ok: false }];
+    const it = a.pendente.get(String(id), ctx.agora);
+    const naTela = it && it.exibido_em && ctx.agora - it.exibido_em < SEM_RESPOSTA_MS;
+    return [200, { ok: true, pendente: !!it && !naTela }];
+  };
   acoes['backup/resultado'] = ({ id, agenda, resultado, detalhe }, ctx) => {
     if (!R.idValido(id)) return [400, { ok: false }];
     const it = a.um.get(Number(agenda));
