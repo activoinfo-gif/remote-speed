@@ -324,7 +324,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
   // ---------- arquivos da página
   const DIR = path.join(__dirname, 'painel');
   const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon' };
-  const ARQS = { 'painel': 'index.html', 'painel/': 'index.html', 'painel/app.js': 'app.js', 'painel/estilo.css': 'estilo.css', 'painel/logo.png': 'logo.png', 'painel/icone.ico': 'icone.ico' };
+  const ARQS = { 'painel': 'index.html', 'painel/': 'index.html', 'painel/app.js': 'app.js', 'painel/estilo.css': 'estilo.css', 'painel/logo.png': 'logo.png', 'painel/icone.ico': 'icone.ico', 'painel/embutido.js': 'embutido.js' };
   return function servirArquivo(rota, res) {
     const nome = ARQS[rota]; if (!nome) return false;
     let corpo; try { corpo = fs.readFileSync(path.join(DIR, nome)); } catch (e) { return false; }

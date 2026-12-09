@@ -5,7 +5,10 @@ const telas = ['tela-entrar', 'tela-recuperar', 'tela-configurar', 'tela-codigo'
 let desafio = null;
 let relogio = null;
 let souAdmin = false;
-let abaAtual = 'cliente';
+// Dentro do /_admin/ (menu lateral): ?embutido=1#cliente | #central | #relatorio
+const EMBUTIDO = new URLSearchParams(location.search).has('embutido');
+const SECAO = EMBUTIDO ? (location.hash.replace('#', '') || 'cliente') : '';
+let abaAtual = SECAO === 'central' || SECAO === 'relatorio' ? 'central' : 'cliente';
 let relLinhas = [];
 let centralLinhas = [];
 
@@ -115,7 +118,14 @@ for (const b of document.querySelectorAll('.aba')) {
 async function carregar(auto, silencioso) {
   const j = await api('painel/dados', { auto: !!auto }, silencioso);
   if (!j.ok) return false;
-  souAdmin = !!j.admin; $('abas').hidden = !souAdmin;
+  souAdmin = !!j.admin; $('abas').hidden = !souAdmin || EMBUTIDO;
+  if (EMBUTIDO) {
+    if (!souAdmin && abaAtual === 'central') abaAtual = 'cliente';
+    $('aba-cliente').hidden = SECAO !== 'cliente';
+    $('aba-central').hidden = SECAO !== 'central' || !souAdmin;
+    $('bloco-relatorio').hidden = SECAO !== 'relatorio';
+    $('rel-titulo').textContent = souAdmin ? 'Relatório de acessos — todos os clientes' : 'Relatório de acessos';
+  }
   $('quem').textContent = j.email;
   const g = $('licencas'); g.textContent = '';
   if (!j.licencas.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'Nenhuma licença neste e-mail.'; g.appendChild(p); }
@@ -234,6 +244,7 @@ function iniciarRelogio() {
 function pararRelogio() { if (relogio) clearInterval(relogio); relogio = null; }
 async function abrirPainel(silencioso) {
   if (!(await carregar(false, silencioso))) return false;
+  if (abaAtual === 'central') await carregarCentral();
   await carregarRelatorio(); mostrar('tela-painel'); iniciarRelogio();
   return true;
 }

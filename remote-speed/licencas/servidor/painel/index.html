@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remote Speed · Painel</title>
 <link rel="icon" href="/licenca/painel/icone.ico">
-<link rel="stylesheet" href="/licenca/painel/estilo.css?v=4">
+<link rel="stylesheet" href="/licenca/painel/estilo.css?v=5">
 </head>
 <body>
+<script src="/licenca/painel/embutido.js?v=5"></script>
 <header class="topo">
   <img src="/licenca/painel/logo.png" alt="Remote Speed" class="logo">
   <div class="topo-dir"><span id="quem" class="pequeno"></span><button id="sair" class="btn fantasma" hidden>Sair</button></div>
@@ -131,7 +132,7 @@
       </div>
     </div>
 
-    <div class="cartao">
+    <div class="cartao" id="bloco-relatorio">
       <div class="cab-relatorio">
         <h2 id="rel-titulo">Relatório de acessos</h2>
         <div class="linha">
@@ -148,9 +149,9 @@
       </div>
       <p class="vazio" id="rel-vazio" hidden>Nenhum acesso neste período.</p>
     </div>
-    <p class="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
+    <p class="rodape" id="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
   </section>
 </main>
-<script src="/licenca/painel/app.js?v=4"></script>
+<script src="/licenca/painel/app.js?v=5"></script>
 </body>
 </html>
