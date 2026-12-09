@@ -321,6 +321,9 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
     return [200, { ok: true }];
   };
 
+  // ---------- agenda de backup preventivo
+  require('./agenda-api')({ db, q, R, acoes, sessaoDe, semSessao });
+
   // ---------- arquivos da página
   const DIR = path.join(__dirname, 'painel');
   const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon' };

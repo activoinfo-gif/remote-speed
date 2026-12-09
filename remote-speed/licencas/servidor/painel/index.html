@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remote Speed · Painel</title>
 <link rel="icon" href="/licenca/painel/icone.ico">
-<link rel="stylesheet" href="/licenca/painel/estilo.css?v=5">
+<link rel="stylesheet" href="/licenca/painel/estilo.css?v=6">
 </head>
 <body>
-<script src="/licenca/painel/embutido.js?v=5"></script>
+<script src="/licenca/painel/embutido.js?v=6"></script>
 <header class="topo">
   <img src="/licenca/painel/logo.png" alt="Remote Speed" class="logo">
   <div class="topo-dir"><span id="quem" class="pequeno"></span><button id="sair" class="btn fantasma" hidden>Sair</button></div>
@@ -113,6 +113,36 @@
       </div>
     </div>
 
+    <div id="bloco-agenda" class="cartao">
+      <h2>Agenda de backup preventivo</h2>
+      <p class="sub">No horário marcado, o Remote Speed do computador abre um aviso pedindo ao cliente autorização para o backup.
+        Se ele não autorizar (ou o computador estiver desligado), tenta de novo no dia seguinte. Você recebe um e-mail a cada resultado.</p>
+      <form id="f-agenda" class="grade-agenda">
+        <label>Computador<select id="ag-pc" required></select></label>
+        <label>Data e hora<input id="ag-quando" type="datetime-local" required></label>
+        <label>Repetir<select id="ag-repetir"><option value="nao">Só uma vez</option><option value="semanal">Toda semana</option><option value="mensal">Todo mês</option></select></label>
+        <fieldset class="pastas"><legend>Pastas</legend>
+          <label class="chk"><input type="checkbox" value="Documentos" checked> Documentos</label>
+          <label class="chk"><input type="checkbox" value="Área de trabalho" checked> Área de trabalho</label>
+          <label class="chk"><input type="checkbox" value="Imagens"> Imagens</label>
+          <label class="chk"><input type="checkbox" value="Downloads"> Downloads</label>
+          <label class="chk"><input type="checkbox" value="Vídeos"> Vídeos</label>
+          <label class="chk"><input type="checkbox" value="Músicas"> Músicas</label>
+          <input id="ag-outra" placeholder="Outra pasta (ex.: C:\Sistema\Dados)">
+        </fieldset>
+        <label class="largo">Observação para o cliente<input id="ag-nota" maxlength="300" placeholder="Ex.: backup mensal antes da manutenção"></label>
+        <button class="btn" type="submit">Agendar</button>
+      </form>
+      <p class="msg" id="m-agenda"></p>
+      <div class="rolagem">
+        <table class="tabela">
+          <thead><tr><th>Computador</th><th>Próximo</th><th>Repetir</th><th>Pastas</th><th>Situação</th><th></th></tr></thead>
+          <tbody id="ag-lista"></tbody>
+        </table>
+      </div>
+      <p class="vazio" id="ag-vazio" hidden>Nenhum backup agendado.</p>
+    </div>
+
     <div id="aba-central" hidden>
       <div class="cartao numeros">
         <div><div class="rotulo">Clientes</div><div class="grande" id="c-clientes">0</div></div>
@@ -152,6 +182,6 @@
     <p class="rodape" id="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
   </section>
 </main>
-<script src="/licenca/painel/app.js?v=5"></script>
+<script src="/licenca/painel/app.js?v=6"></script>
 </body>
 </html>

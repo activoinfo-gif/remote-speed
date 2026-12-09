@@ -73,3 +73,15 @@ html.embutido .tag{background:rgba(124,92,255,.12);color:#5b3fe0}
 html.embutido .tag.gratis{background:rgba(245,158,11,.15);color:#b45309}
 html.embutido .tag.agora{background:rgba(34,197,94,.15);color:#15803d}
 html.embutido .rodape{margin-bottom:0}
+.grade-agenda{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 16px;align-items:end}
+.grade-agenda label{margin:0}
+.grade-agenda .largo,.grade-agenda .pastas{grid-column:1/-1}
+.pastas{border:1px solid var(--borda);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.pastas legend{font-size:13px;color:var(--suave);padding:0 6px}
+.chk{display:inline-flex!important;align-items:center;gap:6px;color:var(--texto)!important;font-size:14px!important;margin:0!important}
+.chk input{width:auto;margin:0}
+.pastas #ag-outra{flex:1 1 240px;margin:0}
+.btn.pequeno-btn{padding:6px 12px;font-size:13px}
+.acoes-linha{display:flex;gap:6px}
+.grade-agenda select{display:block;width:100%;margin-top:6px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}

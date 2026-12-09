@@ -6,6 +6,7 @@
   var ITENS = [
     { id: 'rs-lic-clientes', texto: 'Clientes e licen\u00e7as', secao: 'central' },
     { id: 'rs-lic-vagas', texto: 'Vagas e computadores', secao: 'cliente' },
+    { id: 'rs-lic-agenda', texto: 'Agenda de backup', secao: 'agenda' },
     { id: 'rs-lic-relatorio', texto: 'Relat\u00f3rio de acessos', secao: 'relatorio' },
   ];
   var GRUPO = 'rs-lic-grupo';

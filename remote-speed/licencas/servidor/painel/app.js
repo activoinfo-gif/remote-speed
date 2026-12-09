@@ -107,6 +107,7 @@ for (const b of document.querySelectorAll('.aba')) {
     abaAtual = b.dataset.aba;
     for (const x of document.querySelectorAll('.aba')) x.classList.toggle('ativa', x === b);
     $('aba-cliente').hidden = abaAtual !== 'cliente';
+    $('bloco-agenda').hidden = abaAtual !== 'cliente';
     $('aba-central').hidden = abaAtual !== 'central';
     $('rel-titulo').textContent = abaAtual === 'central' ? 'Relatório de acessos — todos os clientes' : 'Relatório de acessos';
     if (abaAtual === 'central') carregarCentral();
@@ -122,6 +123,7 @@ async function carregar(auto, silencioso) {
   if (EMBUTIDO) {
     if (!souAdmin && abaAtual === 'central') abaAtual = 'cliente';
     $('aba-cliente').hidden = SECAO !== 'cliente';
+    $('bloco-agenda').hidden = SECAO !== 'agenda';
     $('aba-central').hidden = SECAO !== 'central' || !souAdmin;
     $('bloco-relatorio').hidden = SECAO !== 'relatorio';
     $('rel-titulo').textContent = souAdmin ? 'Relatório de acessos — todos os clientes' : 'Relatório de acessos';
@@ -157,6 +159,9 @@ async function carregar(auto, silencioso) {
     tdA.appendChild(btn); tr.appendChild(tdA); tb.appendChild(tr);
   }
   $('vazio').hidden = j.computadores.length > 0;
+  const sel = $('ag-pc'); const antes = sel.value; sel.textContent = '';
+  for (const c of j.computadores) { const o = document.createElement('option'); o.value = c.id; o.textContent = (c.nome ? c.nome + ' — ' : '') + c.id; sel.appendChild(o); }
+  if (antes) sel.value = antes;
   return true;
 }
 
@@ -168,6 +173,64 @@ $('f-atribuir').addEventListener('submit', async (e) => {
   msg('m-atribuir', j.jaAtivado ? 'Este computador já estava na licença.' : 'Vaga dada! O computador já está licenciado.', true);
   $('novo-id').value = ''; $('novo-nome').value = '';
   await carregar();
+});
+
+
+// ---------- agenda de backup preventivo
+const REPETIR = { nao: 'Só uma vez', semanal: 'Toda semana', mensal: 'Todo mês' };
+const SITUACAO = { agendado: ['Agendado', ''], adiado: ['Adiado (tenta amanhã)', 'gratis'], autorizado: ['Cliente autorizou', 'agora'], feito: ['Feito', 'agora'] };
+function linkGoogleAgenda(it) {
+  const ini = new Date(it.proxima); const fim = new Date(it.proxima + 30 * 60000);
+  const z = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const u = new URL('https://calendar.google.com/calendar/render');
+  u.searchParams.set('action', 'TEMPLATE');
+  u.searchParams.set('text', 'Backup preventivo — ' + (it.nome || it.computador));
+  u.searchParams.set('dates', z(ini) + '/' + z(fim));
+  u.searchParams.set('details', `Computador: ${it.computador}\nPastas: ${it.pastas.join(', ')}\n${it.nota || ''}\n\nO Remote Speed pede autorização ao cliente no horário e avisa por e-mail.`);
+  if (it.repetir === 'semanal') u.searchParams.set('recur', 'RRULE:FREQ=WEEKLY');
+  if (it.repetir === 'mensal') u.searchParams.set('recur', 'RRULE:FREQ=MONTHLY');
+  return u.toString();
+}
+async function carregarAgenda(auto) {
+  const j = await api('painel/agenda-listar', { auto: !!auto });
+  if (!j.ok) return;
+  const tb = $('ag-lista'); tb.textContent = '';
+  for (const it of j.itens) {
+    const tr = document.createElement('tr');
+    celula(tr, it.nome ? it.nome + ' (' + it.computador + ')' : it.computador);
+    celula(tr, it.estado === 'feito' ? '—' : horaBR(it.proxima));
+    celula(tr, REPETIR[it.repetir] || it.repetir);
+    const tdP = celula(tr, it.pastas.join(', ')); tdP.title = it.pastas.join('\n');
+    const tdS = document.createElement('td'); const sit = SITUACAO[it.estado] || [it.estado, ''];
+    etiqueta(tdS, sit[0] + (it.tentativas ? ` · ${it.tentativas}ª nova tentativa` : ''), sit[1]);
+    if (it.historico.length) tdS.title = it.historico.map((h) => horaBR(h.quando) + ' — ' + h.resultado + (h.detalhe ? ': ' + h.detalhe : '')).join('\n');
+    tr.appendChild(tdS);
+    const tdA = document.createElement('td'); const box = document.createElement('div'); box.className = 'acoes-linha';
+    const g = document.createElement('a'); g.className = 'btn fantasma pequeno-btn'; g.textContent = 'Google Agenda'; g.target = '_blank'; g.rel = 'noopener'; g.href = linkGoogleAgenda(it);
+    const x = document.createElement('button'); x.className = 'btn perigo'; x.textContent = 'Excluir';
+    x.addEventListener('click', async () => { if (!confirm('Excluir este agendamento?')) return; await api('painel/agenda-apagar', { id: it.id }); carregarAgenda(); });
+    box.append(g, x); tdA.appendChild(box); tr.appendChild(tdA);
+    tb.appendChild(tr);
+  }
+  $('ag-vazio').hidden = j.itens.length > 0;
+}
+(() => { // data padrão: amanhã às 9h
+  const d = new Date(Date.now() + 86400000); d.setHours(9, 0, 0, 0);
+  const p = (n) => String(n).padStart(2, '0');
+  $('ag-quando').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:00`;
+})();
+$('f-agenda').addEventListener('submit', async (e) => {
+  e.preventDefault(); msg('m-agenda', '');
+  const pastas = [...document.querySelectorAll('.pastas input[type=checkbox]:checked')].map((c) => c.value);
+  if ($('ag-outra').value.trim()) pastas.push($('ag-outra').value.trim());
+  const quando = new Date($('ag-quando').value).getTime();
+  travar(e.target, true);
+  const j = await api('painel/agenda-criar', { computador: $('ag-pc').value, quando, repetir: $('ag-repetir').value, pastas, nota: $('ag-nota').value });
+  travar(e.target, false);
+  if (!j.ok) return msg('m-agenda', j.motivo);
+  msg('m-agenda', 'Backup agendado! Use "Google Agenda" para colocar também na sua agenda do Google.', true);
+  $('ag-outra').value = ''; $('ag-nota').value = '';
+  carregarAgenda();
 });
 
 // ---------- painel central
@@ -239,13 +302,13 @@ $('rel-csv').addEventListener('click', () => {
 // ---------- atualização (a cada 30 s; não conta como uso: o painel fecha após 10 min parado)
 function iniciarRelogio() {
   pararRelogio();
-  relogio = setInterval(() => { carregar(true); carregarRelatorio(true); if (abaAtual === 'central') carregarCentral(true); }, 30000);
+  relogio = setInterval(() => { carregar(true); carregarRelatorio(true); carregarAgenda(true); if (abaAtual === 'central') carregarCentral(true); }, 30000);
 }
 function pararRelogio() { if (relogio) clearInterval(relogio); relogio = null; }
 async function abrirPainel(silencioso) {
   if (!(await carregar(false, silencioso))) return false;
   if (abaAtual === 'central') await carregarCentral();
-  await carregarRelatorio(); mostrar('tela-painel'); iniciarRelogio();
+  await carregarRelatorio(); await carregarAgenda(); mostrar('tela-painel'); iniciarRelogio();
   return true;
 }
 

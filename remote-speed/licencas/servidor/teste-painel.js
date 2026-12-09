@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rs-painel-'));
-for (const f of ['regras.js', 'servidor.js', 'painel-api.js', 'totp.js', 'qr.js', 'smtp.js']) fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f));
+for (const f of ['regras.js', 'servidor.js', 'painel-api.js', 'agenda-api.js', 'totp.js', 'qr.js', 'smtp.js']) fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f));
 fs.mkdirSync(path.join(tmp, 'painel'));
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 fs.writeFileSync(path.join(tmp, 'chave-publica.pem'), publicKey.export({ type: 'spki', format: 'pem' }));
@@ -92,4 +92,32 @@ assert.equal(chamar('painel/admin-zerar2fa', { email: 'loja@x.com' }).ok, true);
 cookie = '';
 for (let i = 0; i < 5; i++) chamar('painel/entrar', { email: 'loja@x.com', chave: 'x.y' }, '6.6.6.6');
 assert.match(chamar('painel/entrar', { email: 'loja@x.com', chave }, '6.6.6.6').motivo, /Muitas tentativas/);
+// agenda de backup (cliente loja@x.com: entra de novo)
+cookie = ''; agora += 16 * 60000; // passa o bloqueio do teste de força bruta
+let segLoja; { const rq = chamar('painel/entrar', { email: 'loja@x.com', chave }, '5.5.5.5'); segLoja = rq.segredo; const rc = chamar('painel/codigo', { desafio: rq.desafio, codigo: T.codigoDoPasso(rq.segredo, T.passoAtual(agora)), senha: 'Senha1234' }, '5.5.5.5'); assert.equal(rc.ok, true); }
+const reEntrar = () => { agora += 31000; const rq = chamar('painel/entrar', { email: 'loja@x.com', senha: 'Senha1234' }, '5.5.5.6'); assert.equal(chamar('painel/codigo', { desafio: rq.desafio, codigo: T.codigoDoPasso(segLoja, T.passoAtual(agora)) }, '5.5.5.6').ok, true); };
+enviados.length = 0;
+assert.equal(chamar('painel/agenda-criar', { computador: '000000000', quando: agora + 60000, pastas: ['Documentos'] }).ok, false, 'computador de fora');
+assert.equal(chamar('painel/agenda-criar', { computador: '444555666', quando: agora + 60000, pastas: [] }).ok, false, 'sem pastas');
+r = chamar('painel/agenda-criar', { computador: '444555666', quando: agora + 60000, repetir: 'semanal', pastas: ['Documentos', 'Área de trabalho'], nota: 'teste' });
+assert.equal(r.ok, true); const agId = r.id;
+assert.equal(chamar('backup/pendente', { id: '444555666' }).pendente, false, 'ainda não é a hora');
+agora += 61000;
+r = chamar('backup/pendente', { id: '444555666' });
+assert.equal(r.pendente, true); assert.deepEqual(r.pastas, ['Documentos', 'Área de trabalho']);
+assert.equal(chamar('backup/pendente', { id: '444555666' }).pendente, false, 'não mostra duas vezes');
+assert.equal(chamar('backup/resultado', { id: '999999999', agenda: agId, resultado: 'recusado' }).ok, false, 'outro computador não responde');
+chamar('backup/resultado', { id: '444555666', agenda: agId, resultado: 'recusado' });
+let lista = chamar('painel/agenda-listar', {}).itens;
+assert.equal(lista[0].estado, 'adiado'); assert.ok(lista[0].proxima > agora + 20 * 3600000, 'amanhã');
+assert.match(enviados[enviados.length - 1].assunto, /adiado/);
+agora = lista[0].proxima + 1000;
+r = chamar('backup/pendente', { id: '444555666' }); assert.equal(r.pendente, true, 'tenta no dia seguinte');
+chamar('backup/resultado', { id: '444555666', agenda: agId, resultado: 'feito', detalhe: '12 arquivos' });
+reEntrar();
+lista = chamar('painel/agenda-listar', {}).itens;
+assert.equal(lista[0].estado, 'agendado'); assert.ok(lista[0].proxima > agora + 6 * 86400000, 'semanal: próxima semana');
+assert.equal(lista[0].historico.length, 2);
+assert.equal(chamar('painel/agenda-apagar', { id: agId }).removido, true);
+assert.equal(chamar('painel/agenda-listar', {}).itens.length, 0);
 console.log('TODOS OS TESTES DO PAINEL PASSARAM');
