@@ -74,6 +74,12 @@ troca(cfg,
 # 2) Painel (API) padrao
 troca("src/common.rs", '"https://admin.rustdesk.com".to_owned()', f'"{SITE}".to_owned()')
 
+# 2b) Nunca mostrar o aviso de "servidor publico" (o link levava ao site da RustDesk)
+troca("src/common.rs",
+      'pub fn using_public_server() -> bool {\n    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()\n}',
+      'pub fn using_public_server() -> bool {\n    false // Remote Speed: sempre usa o servidor proprio\n}')
+troca("flutter/lib/desktop/pages/connection_page.dart", 'const url = "https://rustdesk.com/pricing";', 'const url = "' + SITE + '/baixar/";')
+
 # 3) Textos das telas: troca RustDesk so no texto traduzido, nunca na chave
 lin = re.compile(r'^(\s*\("(?:[^"\\]|\\.)*",\s*")((?:[^"\\]|\\.)*)("\),?\s*)$')
 for f in sorted((RAIZ / "src/lang").glob("*.rs")):
