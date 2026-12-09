@@ -40,7 +40,9 @@ assert.equal(chamar('ativar', { chave: chave3, id: '222222222' }).ok, true);
 assert.equal(chamar('ativar', { chave: chave3, id: '333333333', ceder: true }).ok, true);
 assert.equal(chamar('ativar', { chave: chave3, id: '444444444' }).ok, false, '4ª máquina não cabe');
 assert.equal(chamar('licenca', { chave: chave3 }).computadores.length, 3);
-assert.equal(chamar('desativar', { chave: chave3, id: '333333333' }).removido, true);
+assert.equal(chamar('desativar', { chave: chave3, id: '333333333' }).ok, false, 'antes de 30 dias não libera');
+agora += 30 * 24 * 60 * MIN;
+assert.equal(chamar('desativar', { chave: chave3, id: '333333333' }).removido, true, 'após 30 dias libera');
 assert.equal(chamar('ativar', { chave: chave3, id: '444444444', ceder: true }).ok, true, 'vaga liberada foi cedida');
 assert.equal(chamar('status', { id: '111111111' }).licenciado, true);
 assert.equal(chamar('status', { id: '999999999' }).licenciado, false);
@@ -87,6 +89,7 @@ agora += 20 * MIN;
 assert.equal(chamar('sessao/iniciar', { tecnico: TEC2, acessado: '444444444' }).permitido, true, 'espera de 20 após fim real');
 
 // --- licença vencida deixa de valer
+agora = Date.UTC(2026, 11, 10, 15);
 const venc = emitir(['RS1', 'v@x.com', '1', '2026-12-11', '2026-11-11']);
 assert.equal(chamar('ativar', { chave: venc, id: '121212121' }).ok, true);
 agora = Date.UTC(2026, 11, 12, 15);

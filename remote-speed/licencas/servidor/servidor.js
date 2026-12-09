@@ -12,7 +12,8 @@ const R = require('./regras');
 const PORTA = Number(process.env.PORTA || 21120);
 const DADOS = process.env.DADOS || path.join(__dirname, 'dados');
 const URL_COMPRA = process.env.URL_COMPRA || 'https://rn.rninfocell.com.br/';
-const DEDUP_MS = 2 * R.MIN; // os dois lados pedem a mesma sessão quase ao mesmo tempo
+const DEDUP_MS = 2 * R.MIN;
+const PRAZO_LIBERAR_MS = 30 * 24 * 60 * R.MIN; // vaga só pode ser liberada 30 dias após atribuída // os dois lados pedem a mesma sessão quase ao mesmo tempo
 
 fs.mkdirSync(DADOS, { recursive: true });
 const chavePublica = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, 'chave-publica.pem')));
@@ -36,7 +37,7 @@ const q = {
   salvarLicenca: db.prepare(`INSERT INTO licencas (hash,codigo,email,maquinas,validade,criada_em) VALUES (?,?,?,?,?,?)
     ON CONFLICT(hash) DO NOTHING`),
   maquina: db.prepare('SELECT * FROM maquinas WHERE id=?'),
-  maquinasDa: db.prepare('SELECT id,nome,papel,ativada_em FROM maquinas WHERE licenca_hash=? ORDER BY ativada_em'),
+  maquinasDa: db.prepare('SELECT id,nome,papel,ativada_em, ativada_em + 2592000000 AS libera_em FROM maquinas WHERE licenca_hash=? ORDER BY ativada_em'),
   contar: db.prepare('SELECT COUNT(*) n FROM maquinas WHERE licenca_hash=?'),
   inserirMaquina: db.prepare('INSERT INTO maquinas (id,licenca_hash,nome,papel,ativada_em) VALUES (?,?,?,?,?)'),
   removerMaquina: db.prepare('DELETE FROM maquinas WHERE id=? AND licenca_hash=?'),
@@ -89,7 +90,15 @@ const acoes = {
   desativar({ chave, id }, ctx) {
     const lic = R.lerChave(chave, chavePublica, ctx.agora);
     if (!lic.ok && !lic.expirada) return [400, { ok: false, motivo: lic.motivo }];
-    const r = q.removerMaquina.run(String(id || ''), lic.hash);
+    const m = q.maquina.get(String(id || ''));
+    if (!m || m.licenca_hash !== lic.hash) return [200, { ok: true, removido: false }];
+    // Regra: uma vaga só pode ser liberada 30 dias depois de atribuída (evita revezar a licença).
+    const liberaEm = m.ativada_em + PRAZO_LIBERAR_MS;
+    if (!lic.expirada && ctx.agora < liberaEm) {
+      const d = new Date(liberaEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      return [409, { ok: false, motivo: `Esta vaga só pode ser liberada a partir de ${d} (30 dias depois de atribuída).`, liberaEm }];
+    }
+    const r = q.removerMaquina.run(m.id, lic.hash);
     q.log.run(ctx.agora, ctx.ip, 'desativar', `${lic.codigo} ${id}`);
     return [200, { ok: true, removido: r.changes > 0 }];
   },

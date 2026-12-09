@@ -15,6 +15,8 @@ Combinado com o Ricardo em 09/12/2026.
 - "Máquina" é **qualquer computador com o Remote Speed**: tanto o do técnico, que acessa, quanto o do cliente, que é acessado. Cada um ocupa uma vaga.
 - O computador acessado pode ter **licença própria** ou receber uma **vaga cedida** pelo dono de uma licença, no painel dele, entre as vagas disponíveis.
 - Só há acesso sem limite quando **os dois lados** estão licenciados.
+- A chave fica presa ao primeiro dono (o e-mail da chave) e ativa o **painel admin** dele. Lá dentro aparece a quantidade exata de vagas do plano para atribuir aos computadores.
+- Uma vaga só pode ser **liberada 30 dias depois** de atribuída (evita revezar a licença entre muitas máquinas).
 - Pix com o mesmo desconto do Tech Assist (10%); cartão no preço cheio.
 - Cada licença paga tem **painel próprio** para administrar as máquinas e os computadores atendidos.
 
