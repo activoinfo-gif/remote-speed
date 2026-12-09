@@ -153,6 +153,37 @@ for origem, destinos in copias.items():
     for d in destinos:
         shutil.copyfile(MARCA / origem, RAIZ / d)
 
+# 7) Linux: atalho do menu, pacote .deb e icone vetorial
+for desk in ["res/rustdesk.desktop", "res/rustdesk-link.desktop"]:
+    troca_re(desk, r"(?m)^Name=RustDesk\s*$", f"Name={NOME}")
+troca("res/rustdesk.desktop", "GenericName=Remote Desktop", "GenericName=Acesso Remoto")
+troca("build.py", "Maintainer: rustdesk <info@rustdesk.com>", f"Maintainer: {EMPRESA} <activoinfo@gmail.com>")
+troca("build.py", "Homepage: https://rustdesk.com", f"Homepage: https://{DOMINIO}")
+troca("build.py", "Description: A remote control software.",
+      f"Description: {NOME} - acesso remoto (baseado no RustDesk, AGPL-3.0).")
+import base64
+_png = base64.b64encode((MARCA / "128x128@2x.png").read_bytes()).decode()
+gravar(RAIZ / "res/scalable.svg",
+       '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+       f'width="256" height="256"><image width="256" height="256" xlink:href="data:image/png;base64,{_png}"/></svg>\n')
+
+# 8) Android: nome, identificador do app e icones
+AND = "flutter/android/app"
+troca(f"{AND}/src/main/AndroidManifest.xml", 'android:label="RustDesk"', f'android:label="{NOME}"')
+troca(f"{AND}/src/main/AndroidManifest.xml", 'android:label="RustDesk Input"', f'android:label="{NOME} Input"')
+troca(f"{AND}/src/main/res/values/strings.xml", '<string name="app_name">RustDesk</string>',
+      f'<string name="app_name">{NOME}</string>')
+troca(f"{AND}/src/main/res/values/strings.xml", "when RustDesk screen sharing", f"when {NOME} screen sharing")
+troca(f"{AND}/src/main/res/values/strings.xml", "Keeps the RustDesk remote desktop", f"Keeps the {NOME} remote desktop")
+troca(f"{AND}/build.gradle", 'applicationId "com.carriez.flutter_hbb"', 'applicationId "br.com.rninfocell.remotespeed"')
+troca_re(f"{AND}/src/main/res/values/ic_launcher_background.xml",
+         r'<color name="ic_launcher_background">#[0-9a-fA-F]+</color>',
+         '<color name="ic_launcher_background">#090B16</color>')
+for dens in ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]:
+    for nome in ["ic_launcher", "ic_launcher_round", "ic_launcher_foreground"]:
+        shutil.copyfile(MARCA / "android" / f"{dens}_{nome}.png",
+                        RAIZ / f"{AND}/src/main/res/mipmap-{dens}/{nome}.png")
+
 if erros:
     print("ERROS ao aplicar a marca:")
     for e in erros:
