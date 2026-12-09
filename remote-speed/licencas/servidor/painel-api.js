@@ -331,7 +331,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
     res.writeHead(200, {
       'Content-Type': TIPOS[path.extname(nome)] || 'application/octet-stream',
       'Cache-Control': /\.(png|ico)$/.test(nome) ? 'public, max-age=3600' : 'no-cache',
-      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     });
     res.end(corpo);

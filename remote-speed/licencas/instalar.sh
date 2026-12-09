@@ -37,6 +37,8 @@ s = s.replace('\thandle {\n\t\treverse_proxy 127.0.0.1:21114', bloco, 1)
 open(p, 'w').write(s)
 EOF
 fi
+# o painel de licencas abre dentro do /_admin/ (mesmo site): permite moldura so do proprio site
+sudo python3 -c "p='/opt/remote-speed/caddy/Caddyfile'; s=open(p).read(); open(p,'w').write(s.replace('X-Frame-Options \\\"DENY\\\"','X-Frame-Options \\\"SAMEORIGIN\\\"'))"
 sudo docker exec caddy-remote-speed caddy reload --config /etc/caddy/Caddyfile 2>&1 | grep -iv '"level":"info"' || true
 
 echo "[4/4] Incluindo as licencas no backup diario..."
