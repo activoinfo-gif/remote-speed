@@ -465,6 +465,9 @@ pub struct Connection<'a> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     start_cm_ipc_para: Option<StartCmIpcPara>,
     auto_disconnect_timer: Option<(Instant, u64)>,
+    // Remote Speed: fim do acesso grátis e sessão no serviço de licenças
+    licenca_fim: Option<(Instant, u64)>,
+    licenca_sid: String,
     authed_conn_id: Option<self::raii::AuthedConnID>,
     file_remove_log_control: FileRemoveLogControl,
     last_supported_encoding: Option<SupportedEncoding>,
@@ -700,6 +703,8 @@ impl Connection<'_> {
                 tx_from_cm,
             }),
             auto_disconnect_timer: None,
+            licenca_fim: None,
+            licenca_sid: String::new(),
             authed_conn_id: None,
             file_remove_log_control: FileRemoveLogControl::new(id),
             last_supported_encoding: None,
@@ -1259,6 +1264,13 @@ impl Connection<'_> {
                         conn.turn_on_privacy(impl_key).await;
                     }
                     raii::AuthedConnID::check_wake_lock_on_setting_changed();
+                    if let Some((inicio, segundos)) = conn.licenca_fim.as_ref() {
+                        if inicio.elapsed().as_secs() >= *segundos {
+                            conn.send_close_reason_no_retry("O tempo do acesso grátis (10 minutos) acabou. Com uma licença do Remote Speed o acesso é sem limite.").await;
+                            conn.on_close("limite de uso sem licenca", true).await;
+                            break;
+                        }
+                    }
                     if let Some((instant, minute)) = conn.auto_disconnect_timer.as_ref() {
                         if instant.elapsed().as_secs() > minute * 60 {
                             conn.send_close_reason_no_retry("Connection failed due to inactivity").await;
@@ -1998,6 +2010,18 @@ impl Connection<'_> {
         }
         if !self.check_trusted_device().await {
             return false;
+        }
+        // Remote Speed: limite de uso sem licença (as regras ficam no serviço de licenças)
+        if !self.lr.my_id.is_empty() {
+            let decisao = crate::licenca_rs::iniciar(&self.lr.my_id, &Config::get_id()).await;
+            if !decisao.permitido {
+                self.send_login_error_before_close(decisao.mensagem).await;
+                return false;
+            }
+            self.licenca_sid = decisao.sid;
+            if let Some(segundos) = decisao.segundos {
+                self.licenca_fim = Some((Instant::now(), segundos));
+            }
         }
         self.lr.trusted_device_v2_token.clear();
         self.authorized = true;
@@ -5546,6 +5570,7 @@ impl Connection<'_> {
             return;
         }
         self.closed = true;
+        crate::licenca_rs::encerrar(std::mem::take(&mut self.licenca_sid));
         #[cfg(windows)]
         self.privacy_preparation.take();
         // If voice A,B -> C, and A,B has voice call
