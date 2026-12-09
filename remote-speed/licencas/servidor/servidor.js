@@ -12,8 +12,8 @@ const R = require('./regras');
 const PORTA = Number(process.env.PORTA || 21120);
 const DADOS = process.env.DADOS || path.join(__dirname, 'dados');
 const URL_COMPRA = process.env.URL_COMPRA || 'https://rn.rninfocell.com.br/';
-const DEDUP_MS = 2 * R.MIN;
-const PRAZO_LIBERAR_MS = 30 * 24 * 60 * R.MIN; // vaga só pode ser liberada 30 dias após atribuída // os dois lados pedem a mesma sessão quase ao mesmo tempo
+const DEDUP_MS = 2 * R.MIN; // os dois lados pedem a mesma sessão quase ao mesmo tempo
+const PRAZO_LIBERAR_MS = 30 * 24 * 60 * R.MIN; // vaga só pode ser liberada 30 dias após atribuída
 
 fs.mkdirSync(DADOS, { recursive: true });
 const chavePublica = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, 'chave-publica.pem')));
@@ -72,8 +72,13 @@ const acoes = {
     if (!R.idValido(id)) return [400, { ok: false, motivo: 'ID do computador inválido.' }];
     const lic = R.lerChave(chave, chavePublica, ctx.agora);
     if (!lic.ok) return [400, { ok: false, motivo: lic.motivo }];
+    q.salvarLicenca.run(lic.hash, lic.codigo, lic.email, lic.maquinas, lic.validade, ctx.agora);
+    return acoes._atribuirPorHash(lic, id, nome, ctx, !!ceder);
+  },
+
+  // Atribui uma vaga da licença a um computador (usado pelo programa e pelo painel).
+  _atribuirPorHash(lic, id, nome, ctx, ceder = true) {
     return transacao(() => {
-      q.salvarLicenca.run(lic.hash, lic.codigo, lic.email, lic.maquinas, lic.validade, ctx.agora);
       const atual = q.maquina.get(id);
       if (atual && atual.licenca_hash === lic.hash) return [200, { ok: true, jaAtivado: true, ...resumo(lic) }];
       if (atual) return [409, { ok: false, motivo: 'Este computador já está em outra licença. Desative-o lá primeiro.' }];
@@ -90,11 +95,16 @@ const acoes = {
   desativar({ chave, id }, ctx) {
     const lic = R.lerChave(chave, chavePublica, ctx.agora);
     if (!lic.ok && !lic.expirada) return [400, { ok: false, motivo: lic.motivo }];
-    const m = q.maquina.get(String(id || ''));
+    return acoes._liberarPorHash(lic, String(id || ''), ctx, !!lic.expirada);
+  },
+
+  _liberarPorHash(lic, id, ctx, vencida) {
+    if (vencida === undefined) vencida = lic.validade < R.hojeBrasil(ctx.agora);
+    const m = q.maquina.get(id);
     if (!m || m.licenca_hash !== lic.hash) return [200, { ok: true, removido: false }];
     // Regra: uma vaga só pode ser liberada 30 dias depois de atribuída (evita revezar a licença).
     const liberaEm = m.ativada_em + PRAZO_LIBERAR_MS;
-    if (!lic.expirada && ctx.agora < liberaEm) {
+    if (!vencida && ctx.agora < liberaEm) {
       const d = new Date(liberaEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
       return [409, { ok: false, motivo: `Esta vaga só pode ser liberada a partir de ${d} (30 dias depois de atribuída).`, liberaEm }];
     }
@@ -177,6 +187,9 @@ function respostaSessao(s, agora) {
   };
 }
 
+// ------------------------------------------------------------ painel do cliente
+const servirArquivo = require('./painel-api')({ db, q, R, acoes, chavePublica });
+
 // ------------------------------------------------------------ HTTP
 const janelas = new Map(); // limite simples por IP
 function excedeu(ip, agora) {
@@ -191,9 +204,9 @@ setInterval(() => {
   q.limpar.run(agora - 30 * 24 * 60 * R.MIN);
 }, 5 * R.MIN).unref();
 
-function responder(res, status, corpo) {
+function responder(res, status, corpo, extra) {
   const txt = JSON.stringify(corpo);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(txt) });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(txt), ...(extra || {}) });
   res.end(txt);
 }
 
@@ -204,7 +217,10 @@ const servidor = http.createServer((req, res) => {
   const rota = (req.url || '').split('?')[0].replace(/^\/+|\/+$/g, '').replace(/^licenca\//, '');
 
   if (req.method === 'GET' && (rota === '' || rota === 'saude')) return responder(res, 200, { ok: true, servico: 'licencas-remote-speed' });
-  if (req.method !== 'POST' || !Object.prototype.hasOwnProperty.call(acoes, rota)) return responder(res, 404, { ok: false, motivo: 'Não encontrado.' });
+  if (req.method === 'GET' && servirArquivo(rota, res)) return;
+  if (req.method !== 'POST' || rota.startsWith('_') || !Object.prototype.hasOwnProperty.call(acoes, rota)) return responder(res, 404, { ok: false, motivo: 'Não encontrado.' });
+  // painel: só aceita pedidos feitos pela própria página (proteção contra CSRF)
+  if (rota.startsWith('painel/') && req.headers['x-rs-painel'] !== '1') return responder(res, 403, { ok: false, motivo: 'Proibido.' });
   if (excedeu(ip, agora)) return responder(res, 429, { ok: false, motivo: 'Muitas tentativas. Aguarde um minuto.' });
 
   let tam = 0; const pedacos = [];
@@ -215,8 +231,8 @@ const servidor = http.createServer((req, res) => {
     try { corpo = JSON.parse(Buffer.concat(pedacos).toString('utf8') || '{}'); } catch (e) { return responder(res, 400, { ok: false, motivo: 'JSON inválido.' }); }
     if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) return responder(res, 400, { ok: false, motivo: 'JSON inválido.' });
     try {
-      const [st, r] = acoes[rota](corpo, { agora, ip });
-      responder(res, st, r);
+      const [st, r, cab] = acoes[rota](corpo, { agora, ip, req });
+      responder(res, st, r, cab);
     } catch (e) {
       console.error(new Date().toISOString(), rota, e);
       responder(res, 500, { ok: false, motivo: 'Erro interno.' });

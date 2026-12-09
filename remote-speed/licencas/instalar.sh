@@ -7,18 +7,22 @@ BASE=/opt/remote-speed/licencas
 
 echo "[1/4] Copiando o servico..."
 sudo mkdir -p $BASE/app $BASE/dados
-sudo cp "$ORIG/servidor/servidor.js" "$ORIG/servidor/regras.js" "$ORIG/servidor/chave-publica.pem" $BASE/app/
+sudo rm -rf $BASE/app && sudo mkdir -p $BASE/app/painel
+for F in servidor.js regras.js painel-api.js totp.js qr.js chave-publica.pem; do sudo cp "$ORIG/servidor/$F" $BASE/app/; done
+sudo cp "$ORIG"/servidor/painel/* $BASE/app/painel/
 sudo chown -R root:root $BASE/app && sudo chmod -R a+rX,go-w $BASE/app
 sudo chown -R 1000:1000 $BASE/dados && sudo chmod 700 $BASE/dados
 sudo chmod 711 $BASE
+# o painel do cliente le (somente leitura) quem esta online no banco do painel principal
+sudo sh -c 'chgrp 1000 /opt/remote-speed/api /opt/remote-speed/api/*.db && chmod 750 /opt/remote-speed/api && chmod 640 /opt/remote-speed/api/*.db'
 
 echo "[2/4] Iniciando o container (so escuta em 127.0.0.1:21120)..."
 sudo docker pull -q node:24-alpine >/dev/null
 sudo docker rm -f licencas-remote-speed >/dev/null 2>&1 || true
 sudo docker run -d --name licencas-remote-speed --restart unless-stopped --network host \
   --user 1000:1000 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -v $BASE/app:/app:ro -v $BASE/dados:/dados \
-  -e DADOS=/dados -e PORTA=21120 -e ESCUTA=127.0.0.1 -e TZ=America/Sao_Paulo \
+  -v $BASE/app:/app:ro -v $BASE/dados:/dados -v /opt/remote-speed/api:/api:ro \
+  -e DADOS=/dados -e API_DB=/api/rustdeskapi.db -e PORTA=21120 -e ESCUTA=127.0.0.1 -e TZ=America/Sao_Paulo \
   -e URL_COMPRA=https://rn.rninfocell.com.br/ \
   node:24-alpine node --disable-warning=ExperimentalWarning /app/servidor.js >/dev/null
 sleep 3
@@ -44,5 +48,6 @@ sudo grep -c 'licencas/dados' $B >/dev/null && echo "   backup: ok" || echo "   
 
 sleep 2
 echo "   teste: $(curl -s https://$DOM/licenca/saude)"
+echo "   painel: $(curl -s -o /dev/null -w '%{http_code}' https://$DOM/licenca/painel)"
 echo "   teste: $(curl -s -X POST https://$DOM/licenca/status -d '{"id":"000000000"}')"
 curl -s https://$DOM/licenca/saude | grep -q licencas-remote-speed && echo LICENCAS_OK

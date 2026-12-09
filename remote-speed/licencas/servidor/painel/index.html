@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote Speed · Minha licença</title>
+<link rel="icon" href="/licenca/painel/icone.ico">
+<link rel="stylesheet" href="/licenca/painel/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <img src="/licenca/painel/logo.png" alt="Remote Speed" class="logo">
+  <button id="sair" class="btn fantasma" hidden>Sair</button>
+</header>
+
+<main>
+  <!-- 1) entrada -->
+  <section id="tela-entrar" class="cartao estreito">
+    <h1>Painel da licença</h1>
+    <p class="sub">Entre com o e-mail da compra e a chave de ativação.</p>
+    <form id="f-entrar" autocomplete="on">
+      <label>E-mail<input id="email" type="email" autocomplete="username" required></label>
+      <label>Chave de ativação<textarea id="chave" rows="3" autocomplete="current-password" required spellcheck="false"></textarea></label>
+      <button class="btn" type="submit">Continuar</button>
+    </form>
+    <p class="msg" id="m-entrar"></p>
+  </section>
+
+  <!-- 2) configurar o app autenticador (primeira vez) -->
+  <section id="tela-configurar" class="cartao estreito" hidden>
+    <h1>Proteja seu painel</h1>
+    <p class="sub">Na primeira entrada, ligue a verificação em 2 etapas:</p>
+    <ol class="passos">
+      <li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b>.</li>
+      <li>No app, toque em <b>+</b> e leia o QR Code abaixo.</li>
+      <li>Digite o código de 6 números que aparece no app.</li>
+    </ol>
+    <div class="qr"><svg id="qr" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><path id="qr-caminho" fill="#0b0e1a"/></svg></div>
+    <p class="segredo">Sem câmera? Digite no app: <code id="segredo"></code></p>
+    <form id="f-configurar">
+      <label>Código do app<input id="cod1" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button class="btn" type="submit">Confirmar</button>
+    </form>
+    <p class="msg" id="m-configurar"></p>
+  </section>
+
+  <!-- 3) código (próximas vezes) -->
+  <section id="tela-codigo" class="cartao estreito" hidden>
+    <h1>Código de verificação</h1>
+    <p class="sub">Abra o app autenticador e digite o código do <b>Remote Speed</b>.</p>
+    <form id="f-codigo">
+      <label>Código<input id="cod2" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+    <p class="msg" id="m-codigo"></p>
+  </section>
+
+  <!-- 4) painel -->
+  <section id="tela-painel" hidden>
+    <div class="cartao resumo">
+      <div>
+        <div class="rotulo">Licença</div>
+        <div class="grande" id="r-email"></div>
+        <div class="pequeno">Código <span id="r-codigo"></span> · válida até <span id="r-validade"></span></div>
+      </div>
+      <div class="vagas">
+        <div class="rotulo">Vagas em uso</div>
+        <div class="grande"><span id="r-usadas"></span> de <span id="r-total"></span></div>
+        <div class="barra"><div id="r-barra"></div></div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <h2>Dar uma vaga a um computador</h2>
+      <p class="sub">Copie o <b>ID</b> que aparece no Remote Speed do computador (do técnico ou do cliente) e cole aqui.
+        A vaga só pode ser liberada <b>30 dias</b> depois de dada.</p>
+      <form id="f-atribuir" class="linha">
+        <input id="novo-id" placeholder="ID do computador (ex.: 1551906048)" inputmode="numeric" required>
+        <input id="novo-nome" placeholder="Nome (ex.: Caixa da loja)" maxlength="60">
+        <button class="btn" type="submit">Dar vaga</button>
+      </form>
+      <p class="msg" id="m-atribuir"></p>
+    </div>
+
+    <div class="cartao">
+      <h2>Computadores nesta licença</h2>
+      <table class="tabela">
+        <thead><tr><th></th><th>ID</th><th>Nome</th><th>Tipo</th><th>Desde</th><th>Pode liberar</th><th></th></tr></thead>
+        <tbody id="lista"></tbody>
+      </table>
+      <p class="vazio" id="vazio" hidden>Nenhum computador ainda. Dê a primeira vaga acima.</p>
+    </div>
+    <p class="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
+  </section>
+</main>
+<script src="/licenca/painel/app.js"></script>
+</body>
+</html>
