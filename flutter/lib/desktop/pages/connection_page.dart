@@ -113,16 +113,16 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              height: 8,
-              width: 8,
+              height: 14,
+              width: 14,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(7),
                 color: _svcStopped.value ||
                         stateGlobal.svcStatus.value == SvcStatus.connecting
                     ? kColorWarn
                     : (stateGlobal.svcStatus.value == SvcStatus.ready
-                        ? Color.fromARGB(255, 50, 190, 166)
-                        : Color.fromARGB(255, 224, 79, 95)),
+                        ? const Color(0xFF22C55E)
+                        : const Color(0xFFEF4444)),
               ),
             ).marginSymmetric(horizontal: em),
             Container(

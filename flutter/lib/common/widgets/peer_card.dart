@@ -1490,8 +1490,11 @@ Widget getOnline(double rightPadding, bool online) {
       waitDuration: const Duration(seconds: 1),
       child: Padding(
           padding: EdgeInsets.fromLTRB(0, 4, rightPadding, 4),
+          // Remote Speed: marcador maior, verde = online, vermelho = offline
           child: CircleAvatar(
-              radius: 3, backgroundColor: online ? Colors.green : kColorWarn)));
+              radius: 6,
+              backgroundColor:
+                  online ? const Color(0xFF22C55E) : const Color(0xFFEF4444))));
 }
 
 Widget build_more(BuildContext context,
