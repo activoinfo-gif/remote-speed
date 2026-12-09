@@ -96,6 +96,10 @@ troca(dsp,
       "Licença AGPL-3.0 — código-fonte: " + CODIGO + "\\n$license'")
 troca("flutter/lib/desktop/pages/install_page.dart", "'https://rustdesk.com/privacy.html'", f"'{SITE}/baixar/'", todas=True)
 
+# 4b) Titulo da tela Sobre (a chave de traducao tem RustDesk no nome)
+troca(dsp, "translate('About RustDesk')", "'Sobre o " + NOME + "'")
+troca("flutter/lib/mobile/pages/settings_page.dart", "translate('About RustDesk')", "'Sobre o " + NOME + "'")
+
 # 5) Dados do .exe (Propriedades > Detalhes no Windows)
 rc = "flutter/windows/runner/Runner.rc"
 troca(rc, '"Purslane Tech Pte. Ltd."', f'"{EMPRESA}"')
