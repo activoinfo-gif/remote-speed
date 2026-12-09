@@ -100,9 +100,19 @@ troca(dsp, "launchUrlString('https://rustdesk.com/privacy.html');", f"launchUrlS
 troca(dsp, "launchUrlString('https://rustdesk.com');", f"launchUrlString('{SITE}/baixar/');")
 troca(dsp,
       "'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\\n$license'",
-      "'" + NOME + " © ${DateTime.now().toString().substring(0, 4)} " + EMPRESA + "\\n"
-      "Baseado no RustDesk, Copyright © Purslane Tech Pte. Ltd.\\n"
-      "Licença AGPL-3.0 — código-fonte: " + CODIGO + "\\n$license'")
+      "'" + NOME + " © ${DateTime.now().toString().substring(0, 4)} " + EMPRESA + "\\n$license'")
+# Credito obrigatorio (AGPL) discreto, em letra pequena, no lugar do slogan
+troca(dsp,
+      """                          Text(
+                            translate('Slogan_tip'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white),
+                          )""",
+      """                          Text(
+                            'Código aberto (AGPL-3.0), derivado do RustDesk © Purslane Tech. Fonte: """ + CODIGO.replace("https://", "") + """',
+                            style: TextStyle(fontSize: 10, color: Colors.white70),
+                          )""")
 troca("flutter/lib/desktop/pages/install_page.dart", "'https://rustdesk.com/privacy.html'", f"'{SITE}/baixar/'", todas=True)
 
 # 4b) Titulo da tela Sobre (a chave de traducao tem RustDesk no nome)
