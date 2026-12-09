@@ -106,6 +106,14 @@ troca("flutter/lib/desktop/pages/install_page.dart", "'https://rustdesk.com/priv
 troca(dsp, "translate('About RustDesk')", "'Sobre o " + NOME + "'")
 troca("flutter/lib/mobile/pages/settings_page.dart", "translate('About RustDesk')", "'Sobre o " + NOME + "'")
 
+# 4c) Tela de conexao: sem "Powered by RustDesk" (o credito fica na tela Sobre) e logo maior
+troca("flutter/lib/common.dart",
+      'Widget loadPowered(BuildContext context) {\n  if (bind.mainGetBuildinOption(key: "hide-powered-by-me") == \'Y\') {',
+      'Widget loadPowered(BuildContext context) {\n  if (true) {')
+troca("flutter/lib/common.dart",
+      "constraints: BoxConstraints(maxWidth: 300, maxHeight: 60),",
+      "constraints: BoxConstraints(maxWidth: 360, maxHeight: 84),")
+
 # 5) Dados do .exe (Propriedades > Detalhes no Windows)
 rc = "flutter/windows/runner/Runner.rc"
 troca(rc, '"Purslane Tech Pte. Ltd."', f'"{EMPRESA}"')

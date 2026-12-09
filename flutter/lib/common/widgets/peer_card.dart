@@ -1492,7 +1492,7 @@ Widget getOnline(double rightPadding, bool online) {
           padding: EdgeInsets.fromLTRB(0, 4, rightPadding, 4),
           // Remote Speed: marcador maior, verde = online, vermelho = offline
           child: CircleAvatar(
-              radius: 6,
+              radius: 7,
               backgroundColor:
                   online ? const Color(0xFF22C55E) : const Color(0xFFEF4444))));
 }
