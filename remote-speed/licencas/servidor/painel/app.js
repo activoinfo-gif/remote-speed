@@ -41,13 +41,21 @@ function celula(tr, texto) { const td = document.createElement('td'); td.textCon
 function etiqueta(td, texto, classe) { const t = document.createElement('span'); t.className = 'tag ' + (classe || ''); t.textContent = texto; td.appendChild(t); }
 
 // ---------- entrada
-$('mostrar-chave').addEventListener('click', (e) => { e.preventDefault(); $('bloco-chave').hidden = false; $('chave').focus(); });
+function modoChave(sim) {
+  $('bloco-chave').hidden = !sim; $('bloco-senha').hidden = sim;
+  $('sub-entrar').textContent = sim ? 'Primeira entrada: e-mail da compra e a chave de ativação.' : 'Entre com o seu e-mail e senha.';
+  $('mostrar-chave').textContent = sim ? 'Já tenho senha' : 'Primeira entrada (tenho a chave)';
+  (sim ? $('chave') : $('senha')).focus();
+}
+$('mostrar-chave').addEventListener('click', (e) => { e.preventDefault(); modoChave($('bloco-chave').hidden); });
 $('f-entrar').addEventListener('submit', async (e) => {
   e.preventDefault(); travar(e.target, true); msg('m-entrar', '');
-  const j = await api('painel/entrar', { email: $('email').value, chave: $('chave').value.trim() });
+  const comChave = !$('bloco-chave').hidden;
+  const j = await api('painel/entrar', { email: $('email').value, senha: comChave ? '' : $('senha').value, chave: comChave ? $('chave').value.trim() : '' });
+  $('senha').value = '';
   travar(e.target, false);
   if (!j.ok) return msg('m-entrar', j.motivo);
-  if (j.etapa === 'chave') { $('bloco-chave').hidden = false; $('chave').focus(); return msg('m-entrar', j.motivo, true); }
+  if (j.etapa === 'chave') { modoChave(true); return msg('m-entrar', j.motivo, true); }
   desafio = j.desafio;
   if (j.etapa === 'configurar') return mostrarQr(j);
   mostrar('tela-codigo');
@@ -60,11 +68,17 @@ function mostrarQr(j) {
   mostrar('tela-configurar');
 }
 async function enviarCodigo(e, campo, msgId) {
-  e.preventDefault(); travar(e.target, true); msg(msgId, '');
-  const j = await api('painel/codigo', { desafio, codigo: $(campo).value });
+  e.preventDefault(); msg(msgId, '');
+  let senha;
+  if (campo === 'cod1') {
+    if ($('nova-senha').value !== $('nova-senha2').value) return msg(msgId, 'As duas senhas não são iguais.');
+    senha = $('nova-senha').value;
+  }
+  travar(e.target, true);
+  const j = await api('painel/codigo', { desafio, codigo: $(campo).value, senha });
   travar(e.target, false); $(campo).value = '';
   if (!j.ok) { if (j.reiniciar) { mostrar('tela-entrar'); return msg('m-entrar', j.motivo); } return msg(msgId, j.motivo); }
-  $('chave').value = ''; $('bloco-chave').hidden = true;
+  $('chave').value = ''; $('nova-senha').value = ''; $('nova-senha2').value = ''; modoChave(false);
   await abrirPainel();
 }
 $('f-configurar').addEventListener('submit', (e) => enviarCodigo(e, 'cod1', 'm-configurar'));

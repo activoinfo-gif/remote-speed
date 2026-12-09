@@ -26,7 +26,7 @@ let agora = Date.now();
 let cookie = '';
 const ctx = (ip = '9.9.9.9') => ({ agora, ip, req: { headers: { cookie } } });
 const chamar = (a, c, ip) => { const r = acoes[a](c, ctx(ip)); if (r[2] && r[2]['Set-Cookie']) cookie = r[2]['Set-Cookie'].split(';')[0]; return r[1]; };
-const entrarCompleto = (segredo) => { const r = chamar('painel/entrar', { email: 'loja@x.com' }); assert.equal(r.etapa, 'codigo'); agora += 31000; return chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) }); };
+const entrarCompleto = (segredo, senha = 'Senha1234') => { const r = chamar('painel/entrar', { email: 'loja@x.com', senha }); assert.equal(r.etapa, 'codigo'); agora += 31000; return chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) }); };
 
 // primeira vez sem chave: pede a chave
 assert.equal(chamar('painel/entrar', { email: 'loja@x.com' }).etapa, 'chave');
@@ -34,8 +34,9 @@ assert.equal(chamar('painel/entrar', { email: 'outro@x.com', chave }).ok, false)
 let r = chamar('painel/entrar', { email: 'loja@x.com', chave });
 assert.equal(r.etapa, 'configurar');
 let segredo = r.segredo;
-assert.equal(chamar('painel/codigo', { desafio: r.desafio, codigo: '000000' }).ok, false);
-r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) });
+assert.equal(chamar('painel/codigo', { desafio: r.desafio, codigo: '000000', senha: 'Senha1234' }).ok, false);
+assert.match(chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)), senha: '123' }).motivo, /pelo menos/, 'senha fraca');
+r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)), senha: 'Senha1234' });
 assert.equal(r.ok, true);
 // segunda licença do mesmo e-mail aparece junto
 chamar('ativar', { chave: chave2, id: '999888777' });
@@ -53,7 +54,9 @@ r = chamar('painel/relatorio', { dias: 30 });
 assert.equal(r.linhas.length, 1, 'só acessos das máquinas do cliente');
 // 10 min parado: sai
 agora += 11 * 60000; assert.equal(chamar('painel/dados', {}).sair, true);
-// segunda entrada: só e-mail + código (sem chave)
+// segunda entrada: e-mail + senha + código (sem chave)
+assert.equal(chamar('painel/entrar', { email: 'loja@x.com' }, '8.8.8.1').ok, false, 'sem senha não entra');
+assert.equal(chamar('painel/entrar', { email: 'loja@x.com', senha: 'errada123' }, '8.8.8.2').ok, false, 'senha errada');
 assert.equal(entrarCompleto(segredo).ok, true);
 // recuperação automática: perdeu o celular
 cookie = '';
@@ -68,17 +71,18 @@ r = chamar('painel/recuperar-usar', { token: tok });
 assert.equal(r.etapa, 'configurar');
 assert.equal(chamar('painel/recuperar-usar', { token: tok }).ok, false, 'link de uso único');
 const novo = r.segredo;
-r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(novo, T.passoAtual(agora)) });
-assert.equal(r.ok, true, 'novo app configurado');
+r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(novo, T.passoAtual(agora)), senha: 'NovaSenha99' });
+assert.equal(r.ok, true, 'nova senha e novo app configurados');
 chamar('painel/sair', {});
 agora += 31000;
-const rr = chamar('painel/entrar', { email: 'loja@x.com' });
+assert.equal(chamar('painel/entrar', { email: 'loja@x.com', senha: 'Senha1234' }, '8.8.8.3').ok, false, 'senha antiga não vale mais');
+const rr = chamar('painel/entrar', { email: 'loja@x.com', senha: 'NovaSenha99' });
 assert.equal(chamar('painel/codigo', { desafio: rr.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) }).ok, false, 'celular antigo não vale mais');
 // painel central do administrador
 cookie = '';
 const chaveDono = emitir(['RS1', 'dono@x.com', '1000', '2099-12-31', '2026-12-09']);
 r = chamar('painel/entrar', { email: 'dono@x.com', chave: chaveDono });
-r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(r.segredo, T.passoAtual(agora)) });
+r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(r.segredo, T.passoAtual(agora)), senha: 'DonoSenha1' });
 assert.equal(chamar('painel/dados', {}).admin, true);
 r = chamar('painel/admin', {});
 assert.equal(r.ok, true); assert.equal(r.resumo.clientes, 2); assert.equal(r.licencas.length, 3);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remote Speed · Painel</title>
 <link rel="icon" href="/licenca/painel/icone.ico">
-<link rel="stylesheet" href="/licenca/painel/estilo.css?v=3">
+<link rel="stylesheet" href="/licenca/painel/estilo.css?v=4">
 </head>
 <body>
 <header class="topo">
@@ -17,23 +17,24 @@
   <!-- entrada -->
   <section id="tela-entrar" class="cartao estreito">
     <h1>Painel do Remote Speed</h1>
-    <p class="sub">Entre com o e-mail da compra.</p>
+    <p class="sub" id="sub-entrar">Entre com o seu e-mail e senha.</p>
     <form id="f-entrar" autocomplete="on">
       <label>E-mail<input id="email" type="email" autocomplete="username" required></label>
+      <div id="bloco-senha"><label>Senha<input id="senha" type="password" autocomplete="current-password"></label></div>
       <div id="bloco-chave" hidden>
-        <label>Chave de ativação <span class="pequeno">(só na primeira entrada)</span>
+        <label>Chave de ativação <span class="pequeno">(recebida por e-mail na compra)</span>
           <textarea id="chave" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
       </div>
       <button class="btn" type="submit">Continuar</button>
     </form>
     <p class="msg" id="m-entrar"></p>
-    <p class="links"><a href="#" id="ir-recuperar">Perdi o celular do app ou a minha chave</a> · <a href="#" id="mostrar-chave">Primeira entrada</a></p>
+    <p class="links"><a href="#" id="ir-recuperar">Esqueci a senha / perdi o celular</a> · <a href="#" id="mostrar-chave">Primeira entrada (tenho a chave)</a></p>
   </section>
 
   <!-- recuperação -->
   <section id="tela-recuperar" class="cartao estreito" hidden>
     <h1>Recuperar acesso</h1>
-    <p class="sub">Digite o e-mail da compra. Vamos mandar um link para refazer o app autenticador e reenviar as suas chaves.</p>
+    <p class="sub">Digite o e-mail da compra. Vamos mandar um link para criar uma senha nova, refazer o app autenticador e reenviar as suas chaves.</p>
     <form id="f-recuperar">
       <label>E-mail<input id="email-rec" type="email" autocomplete="username" required></label>
       <button class="btn" type="submit">Enviar link</button>
@@ -44,8 +45,8 @@
 
   <!-- configurar app autenticador -->
   <section id="tela-configurar" class="cartao estreito" hidden>
-    <h1>Proteja seu painel</h1>
-    <p class="sub">Ligue a verificação em 2 etapas:</p>
+    <h1>Crie seu acesso</h1>
+    <p class="sub">Daqui em diante você entra com <b>e-mail + senha</b> e o código do app.</p>
     <ol class="passos">
       <li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b>.</li>
       <li>No app, toque em <b>+</b> e leia o QR Code abaixo.</li>
@@ -54,6 +55,8 @@
     <div class="qr"><svg id="qr" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><path id="qr-caminho" fill="#0b0e1a"/></svg></div>
     <p class="segredo">Sem câmera? Digite no app: <code id="segredo"></code></p>
     <form id="f-configurar">
+      <label>Crie uma senha <span class="pequeno">(mínimo 8, com letras e números)</span><input id="nova-senha" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Repita a senha<input id="nova-senha2" type="password" autocomplete="new-password" minlength="8" required></label>
       <label>Código do app<input id="cod1" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
       <button class="btn" type="submit">Confirmar</button>
     </form>
@@ -148,6 +151,6 @@
     <p class="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
   </section>
 </main>
-<script src="/licenca/painel/app.js?v=3"></script>
+<script src="/licenca/painel/app.js?v=4"></script>
 </body>
 </html>

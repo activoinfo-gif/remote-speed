@@ -33,6 +33,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
     CREATE TABLE IF NOT EXISTS recuperacoes (token_hash TEXT PRIMARY KEY, email TEXT, expira INTEGER, usado INTEGER DEFAULT 0, criada_em INTEGER);
   `);
   try { db.exec('ALTER TABLE licencas ADD COLUMN chave_cifrada TEXT'); } catch (e) { /* já existe */ }
+  try { db.exec('ALTER TABLE contas_email ADD COLUMN senha_hash TEXT'); } catch (e) { /* já existe */ }
   // versão anterior guardava o app autenticador por licença: migra para a conta do e-mail
   try {
     db.exec(`INSERT OR IGNORE INTO contas_email (email,totp,ultimo_passo,criada_em)
@@ -50,7 +51,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
 
   const p = {
     conta: db.prepare('SELECT * FROM contas_email WHERE email=?'),
-    criarConta: db.prepare('INSERT INTO contas_email (email,totp,ultimo_passo,criada_em,ultimo_acesso) VALUES (?,?,?,?,?)'),
+    criarConta: db.prepare('INSERT INTO contas_email (email,totp,ultimo_passo,criada_em,ultimo_acesso,senha_hash) VALUES (?,?,?,?,?,?)'),
     entrou: db.prepare('UPDATE contas_email SET ultimo_passo=?, ultimo_acesso=? WHERE email=?'),
     apagarConta: db.prepare('DELETE FROM contas_email WHERE email=?'),
     novaSessao: db.prepare('INSERT INTO sessoes_web (token_hash,email,criada_em,ultimo_uso) VALUES (?,?,?,?)'),
@@ -99,6 +100,13 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
     if (renovar) p.usar.run(ctx.agora, th);
     return { th, email: s.email, admin: ADMINS.includes(s.email) };
   }
+  // senha do painel: scrypt com sal aleatório
+  const SENHA_MIN = 8;
+  const hashSenha = (senha) => { const sal = crypto.randomBytes(16); const h = crypto.scryptSync(String(senha), sal, 32, { N: 16384, r: 8, p: 1 }); return 's1$' + sal.toString('base64') + '$' + h.toString('base64'); };
+  const confereSenha = (senha, guardado) => {
+    try { const [, sal, h] = String(guardado || '').split('$'); const a = Buffer.from(h, 'base64'); const b = crypto.scryptSync(String(senha || ''), Buffer.from(sal, 'base64'), 32, { N: 16384, r: 8, p: 1 }); return a.length === b.length && crypto.timingSafeEqual(a, b); } catch (e) { return false; }
+  };
+  const senhaFraca = (s) => { s = String(s || ''); if (s.length < SENHA_MIN) return `A senha precisa ter pelo menos ${SENHA_MIN} caracteres.`; if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) return 'Use letras e números na senha.'; return null; };
   const semSessao = [401, { ok: false, sair: true, motivo: 'Sua sessão terminou. Entre de novo.' }];
 
   function desafioConfigurar(email, ctx) {
@@ -109,7 +117,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
   }
 
   // ---------- 1) e-mail (+ chave na primeira vez)
-  acoes['painel/entrar'] = ({ email, chave }, ctx) => {
+  acoes['painel/entrar'] = ({ email, senha, chave }, ctx) => {
     const em = normEmail(email);
     const ks = ['ip:' + ctx.ip, 'em:' + em];
     const bl = bloqueado(ks, ctx.agora); if (bl) return [429, { ok: false, motivo: msgBloq(bl) }];
@@ -122,27 +130,34 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
       acoes._guardarChave(lic, chave);
     }
     const conta = p.conta.get(em);
-    if (conta) {
+    if (conta && conta.senha_hash && !temChave) {
+      // login normal: e-mail + senha, depois o código do app
+      if (!confereSenha(senha, conta.senha_hash)) { errou(ks, ctx.agora); return [400, { ok: false, motivo: 'E-mail ou senha não conferem.' }]; }
       const token = crypto.randomBytes(24).toString('base64url');
       desafios.set(token, { email: em, expira: ctx.agora + DESAFIO_MS });
       return [200, { ok: true, etapa: 'codigo', desafio: token }];
     }
-    if (!temChave) return [200, { ok: true, etapa: 'chave', motivo: 'Primeira entrada: cole também a chave de ativação que você recebeu por e-mail.' }];
+    if (!temChave) {
+      if (conta) { errou(ks, ctx.agora); return [400, { ok: false, motivo: 'E-mail ou senha não conferem.' }]; }
+      return [200, { ok: true, etapa: 'chave', motivo: 'Primeira entrada: cole a chave de ativação que você recebeu por e-mail.' }];
+    }
+    // primeira entrada (ou refazer o acesso com a chave): cria senha + app autenticador
     return [200, desafioConfigurar(em, ctx)];
   };
 
   // ---------- 2) código do app
-  acoes['painel/codigo'] = ({ desafio, codigo }, ctx) => {
+  acoes['painel/codigo'] = ({ desafio, codigo, senha }, ctx) => {
     const d = desafios.get(String(desafio || ''));
     if (!d || d.expira < ctx.agora) return [400, { ok: false, reiniciar: true, motivo: 'O tempo para digitar o código acabou. Entre de novo.' }];
     const ks = ['ip:' + ctx.ip, 'em:' + d.email];
     const bl = bloqueado(ks, ctx.agora); if (bl) return [429, { ok: false, motivo: msgBloq(bl) }];
+    if (d.segredo) { const fr = senhaFraca(senha); if (fr) return [400, { ok: false, motivo: fr }]; }
     const conta = p.conta.get(d.email);
     const segredo = d.segredo || (conta && conta.totp);
     if (!segredo) return [400, { ok: false, reiniciar: true, motivo: 'Entre de novo.' }];
     const passo = T.verificar(segredo, codigo, conta && !d.segredo ? conta.ultimo_passo : -1, ctx.agora);
     if (passo === null) { errou(ks, ctx.agora); return [400, { ok: false, motivo: 'Código errado. Confira o código no app e tente de novo.' }]; }
-    if (d.segredo) { p.apagarConta.run(d.email); p.criarConta.run(d.email, segredo, passo, ctx.agora, ctx.agora); }
+    if (d.segredo) { p.apagarConta.run(d.email); p.apagarSessoesDe.run(d.email); p.criarConta.run(d.email, segredo, passo, ctx.agora, ctx.agora, hashSenha(senha)); }
     else p.entrou.run(passo, ctx.agora, d.email);
     desafios.delete(String(desafio)); erros.delete('em:' + d.email);
     const tok = crypto.randomBytes(32).toString('base64url');
@@ -164,7 +179,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
     const c = configSmtp(); if (!c) throw new Error('E-mail do servidor não configurado.');
     return enviarEmail(c, { de: c.de || c.usuario, nomeDe: c.nomeDe || 'Remote Speed', para, assunto, texto });
   };
-  const respostaNeutra = [200, { ok: true, motivo: 'Se este e-mail tiver uma licença do Remote Speed, você vai receber em alguns minutos um e-mail com o link para recuperar o acesso (e as suas chaves). Confira também a caixa de spam.' }];
+  const respostaNeutra = [200, { ok: true, motivo: 'Se este e-mail tiver uma licença do Remote Speed, você vai receber em alguns minutos um e-mail com o link para criar uma senha nova (e as suas chaves). Confira também a caixa de spam.' }];
   acoes['painel/recuperar-pedir'] = ({ email }, ctx) => {
     const em = normEmail(email);
     const bl = bloqueado(['recip:' + ctx.ip], ctx.agora); if (bl) return [429, { ok: false, motivo: msgBloq(bl) }];
@@ -180,7 +195,7 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica, DADOS }) 
     const texto = [
       'Olá!', '',
       'Recebemos um pedido para recuperar o acesso ao painel do Remote Speed deste e-mail.', '',
-      'Para refazer a verificação em 2 etapas (app autenticador), abra este link em até 30 minutos:',
+      'Para criar uma senha nova e refazer o app autenticador, abra este link em até 30 minutos:',
       `${SITE}/licenca/painel#recuperar=${tok}`, '',
       'Suas licenças:', chaves, '',
       'Se não foi você, ignore esta mensagem: nada muda sem abrir o link.', '',
