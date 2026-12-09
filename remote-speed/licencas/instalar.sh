@@ -8,7 +8,7 @@ BASE=/opt/remote-speed/licencas
 echo "[1/4] Copiando o servico..."
 sudo mkdir -p $BASE/app $BASE/dados
 sudo rm -rf $BASE/app && sudo mkdir -p $BASE/app/painel
-for F in servidor.js regras.js painel-api.js totp.js qr.js admin.js chave-publica.pem; do sudo cp "$ORIG/servidor/$F" $BASE/app/; done
+for F in servidor.js regras.js painel-api.js totp.js qr.js smtp.js admin.js chave-publica.pem; do sudo cp "$ORIG/servidor/$F" $BASE/app/; done
 sudo cp "$ORIG"/servidor/painel/* $BASE/app/painel/
 sudo chown -R root:root $BASE/app && sudo chmod -R a+rX,go-w $BASE/app
 sudo chown -R 1000:1000 $BASE/dados && sudo chmod 700 $BASE/dados

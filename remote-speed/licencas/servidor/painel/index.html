@@ -3,33 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Remote Speed · Minha licença</title>
+<title>Remote Speed · Painel</title>
 <link rel="icon" href="/licenca/painel/icone.ico">
-<link rel="stylesheet" href="/licenca/painel/estilo.css">
+<link rel="stylesheet" href="/licenca/painel/estilo.css?v=3">
 </head>
 <body>
 <header class="topo">
   <img src="/licenca/painel/logo.png" alt="Remote Speed" class="logo">
-  <button id="sair" class="btn fantasma" hidden>Sair</button>
+  <div class="topo-dir"><span id="quem" class="pequeno"></span><button id="sair" class="btn fantasma" hidden>Sair</button></div>
 </header>
 
 <main>
-  <!-- 1) entrada -->
+  <!-- entrada -->
   <section id="tela-entrar" class="cartao estreito">
-    <h1>Painel da licença</h1>
-    <p class="sub">Entre com o e-mail da compra e a chave de ativação.</p>
+    <h1>Painel do Remote Speed</h1>
+    <p class="sub">Entre com o e-mail da compra.</p>
     <form id="f-entrar" autocomplete="on">
       <label>E-mail<input id="email" type="email" autocomplete="username" required></label>
-      <label>Chave de ativação<textarea id="chave" rows="3" autocomplete="current-password" required spellcheck="false"></textarea></label>
+      <div id="bloco-chave" hidden>
+        <label>Chave de ativação <span class="pequeno">(só na primeira entrada)</span>
+          <textarea id="chave" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+      </div>
       <button class="btn" type="submit">Continuar</button>
     </form>
     <p class="msg" id="m-entrar"></p>
+    <p class="links"><a href="#" id="ir-recuperar">Perdi o celular do app ou a minha chave</a> · <a href="#" id="mostrar-chave">Primeira entrada</a></p>
   </section>
 
-  <!-- 2) configurar o app autenticador (primeira vez) -->
+  <!-- recuperação -->
+  <section id="tela-recuperar" class="cartao estreito" hidden>
+    <h1>Recuperar acesso</h1>
+    <p class="sub">Digite o e-mail da compra. Vamos mandar um link para refazer o app autenticador e reenviar as suas chaves.</p>
+    <form id="f-recuperar">
+      <label>E-mail<input id="email-rec" type="email" autocomplete="username" required></label>
+      <button class="btn" type="submit">Enviar link</button>
+    </form>
+    <p class="msg" id="m-recuperar"></p>
+    <p class="links"><a href="#" id="voltar-entrar">Voltar</a></p>
+  </section>
+
+  <!-- configurar app autenticador -->
   <section id="tela-configurar" class="cartao estreito" hidden>
     <h1>Proteja seu painel</h1>
-    <p class="sub">Na primeira entrada, ligue a verificação em 2 etapas:</p>
+    <p class="sub">Ligue a verificação em 2 etapas:</p>
     <ol class="passos">
       <li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b>.</li>
       <li>No app, toque em <b>+</b> e leia o QR Code abaixo.</li>
@@ -44,7 +60,7 @@
     <p class="msg" id="m-configurar"></p>
   </section>
 
-  <!-- 3) código (próximas vezes) -->
+  <!-- código -->
   <section id="tela-codigo" class="cartao estreito" hidden>
     <h1>Código de verificação</h1>
     <p class="sub">Abra o app autenticador e digite o código do <b>Remote Speed</b>.</p>
@@ -53,46 +69,68 @@
       <button class="btn" type="submit">Entrar</button>
     </form>
     <p class="msg" id="m-codigo"></p>
+    <p class="links"><a href="#" class="ir-recuperar2">Perdi o celular do app</a></p>
   </section>
 
-  <!-- 4) painel -->
+  <!-- painel -->
   <section id="tela-painel" hidden>
-    <div class="cartao resumo">
-      <div>
-        <div class="rotulo">Licença</div>
-        <div class="grande" id="r-email"></div>
-        <div class="pequeno">Código <span id="r-codigo"></span> · válida até <span id="r-validade"></span></div>
+    <nav class="abas" id="abas" hidden>
+      <button class="aba ativa" data-aba="cliente">Minhas licenças</button>
+      <button class="aba" data-aba="central">Painel central</button>
+    </nav>
+
+    <div id="aba-cliente">
+      <div class="cartao">
+        <div class="rotulo">Licenças</div>
+        <div id="licencas" class="lic-grade"></div>
       </div>
-      <div class="vagas">
-        <div class="rotulo">Vagas em uso</div>
-        <div class="grande"><span id="r-usadas"></span> de <span id="r-total"></span></div>
-        <div class="barra"><div id="r-barra"></div></div>
+
+      <div class="cartao">
+        <h2>Dar uma vaga a um computador</h2>
+        <p class="sub">Copie o <b>ID</b> que aparece no Remote Speed do computador (do técnico ou do cliente) e cole aqui.
+          A vaga só pode ser liberada <b>30 dias</b> depois de dada.</p>
+        <form id="f-atribuir" class="linha">
+          <input id="novo-id" placeholder="ID do computador (ex.: 1551906048)" inputmode="numeric" required>
+          <input id="novo-nome" placeholder="Nome (ex.: Caixa da loja)" maxlength="60">
+          <button class="btn" type="submit">Dar vaga</button>
+        </form>
+        <p class="msg" id="m-atribuir"></p>
+      </div>
+
+      <div class="cartao">
+        <h2>Computadores</h2>
+        <div class="rolagem">
+          <table class="tabela">
+            <thead><tr><th></th><th>ID</th><th>Nome</th><th>Licença</th><th>Tipo</th><th>Desde</th><th>Pode liberar</th><th></th></tr></thead>
+            <tbody id="lista"></tbody>
+          </table>
+        </div>
+        <p class="vazio" id="vazio" hidden>Nenhum computador ainda. Dê a primeira vaga acima.</p>
       </div>
     </div>
 
-    <div class="cartao">
-      <h2>Dar uma vaga a um computador</h2>
-      <p class="sub">Copie o <b>ID</b> que aparece no Remote Speed do computador (do técnico ou do cliente) e cole aqui.
-        A vaga só pode ser liberada <b>30 dias</b> depois de dada.</p>
-      <form id="f-atribuir" class="linha">
-        <input id="novo-id" placeholder="ID do computador (ex.: 1551906048)" inputmode="numeric" required>
-        <input id="novo-nome" placeholder="Nome (ex.: Caixa da loja)" maxlength="60">
-        <button class="btn" type="submit">Dar vaga</button>
-      </form>
-      <p class="msg" id="m-atribuir"></p>
+    <div id="aba-central" hidden>
+      <div class="cartao numeros">
+        <div><div class="rotulo">Clientes</div><div class="grande" id="c-clientes">0</div></div>
+        <div><div class="rotulo">Licenças</div><div class="grande" id="c-licencas">0</div></div>
+        <div><div class="rotulo">Vagas em uso</div><div class="grande"><span id="c-usadas">0</span> / <span id="c-vagas">0</span></div></div>
+      </div>
+      <div class="cartao">
+        <h2>Clientes e licenças</h2>
+        <input id="filtro-central" placeholder="Procurar por e-mail ou código" class="filtro">
+        <div class="rolagem">
+          <table class="tabela">
+            <thead><tr><th>E-mail</th><th>Código</th><th>Vagas</th><th>Validade</th><th>Comprada em</th><th>2 etapas</th><th>Último acesso ao painel</th><th></th></tr></thead>
+            <tbody id="central-lista"></tbody>
+          </table>
+        </div>
+        <p class="vazio" id="central-vazio" hidden>Nenhuma licença ativada ainda.</p>
+      </div>
     </div>
 
-    <div class="cartao">
-      <h2>Computadores nesta licença</h2>
-      <table class="tabela">
-        <thead><tr><th></th><th>ID</th><th>Nome</th><th>Tipo</th><th>Desde</th><th>Pode liberar</th><th></th></tr></thead>
-        <tbody id="lista"></tbody>
-      </table>
-      <p class="vazio" id="vazio" hidden>Nenhum computador ainda. Dê a primeira vaga acima.</p>
-    </div>
     <div class="cartao">
       <div class="cab-relatorio">
-        <h2>Relatório de acessos</h2>
+        <h2 id="rel-titulo">Relatório de acessos</h2>
         <div class="linha">
           <select id="rel-dias"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option></select>
           <button class="btn fantasma" id="rel-csv" type="button">Baixar planilha (CSV)</button>
@@ -101,7 +139,7 @@
       <p class="sub" id="rel-resumo"></p>
       <div class="rolagem">
         <table class="tabela">
-          <thead><tr><th>Início</th><th>Fim</th><th>Duração</th><th>Quem acessou</th><th>Computador acessado</th><th>Tipo</th></tr></thead>
+          <thead><tr><th>Início</th><th>Fim</th><th>Duração</th><th id="rel-col-cliente" hidden>Cliente</th><th>Quem acessou</th><th>Computador acessado</th><th>Tipo</th></tr></thead>
           <tbody id="rel-lista"></tbody>
         </table>
       </div>
@@ -110,6 +148,6 @@
     <p class="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
   </section>
 </main>
-<script src="/licenca/painel/app.js"></script>
+<script src="/licenca/painel/app.js?v=3"></script>
 </body>
 </html>

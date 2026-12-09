@@ -77,6 +77,7 @@ const acoes = {
     const lic = R.lerChave(chave, chavePublica, ctx.agora);
     if (!lic.ok) return [400, { ok: false, motivo: lic.motivo }];
     q.salvarLicenca.run(lic.hash, lic.codigo, lic.email, lic.maquinas, lic.validade, ctx.agora);
+    if (acoes._guardarChave) acoes._guardarChave(lic, chave);
     return acoes._atribuirPorHash(lic, id, nome, ctx, !!ceder);
   },
 
@@ -192,7 +193,7 @@ function respostaSessao(s, agora) {
 }
 
 // ------------------------------------------------------------ painel do cliente
-const servirArquivo = require('./painel-api')({ db, q, R, acoes, chavePublica });
+const servirArquivo = require('./painel-api')({ db, q, R, acoes, chavePublica, DADOS });
 
 // ------------------------------------------------------------ HTTP
 const janelas = new Map(); // limite simples por IP

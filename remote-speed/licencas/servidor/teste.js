@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rs-lic-'));
-for (const f of ['regras.js', 'servidor.js', 'painel-api.js', 'totp.js', 'qr.js']) fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f));
+for (const f of ['regras.js', 'servidor.js', 'painel-api.js', 'totp.js', 'qr.js', 'smtp.js']) fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f));
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 fs.writeFileSync(path.join(tmp, 'chave-publica.pem'), publicKey.export({ type: 'spki', format: 'pem' }));
 process.env.DADOS = path.join(tmp, 'dados');

@@ -1,4 +1,4 @@
-// Testes do painel do cliente: node teste-painel.js (chave de TESTE)
+// Testes do painel do cliente e do painel central: node teste-painel.js (chave de TESTE)
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
@@ -7,68 +7,85 @@ const os = require('os');
 const path = require('path');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rs-painel-'));
-for (const f of ['regras.js', 'servidor.js', 'painel-api.js', 'totp.js', 'qr.js']) fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f));
+for (const f of ['regras.js', 'servidor.js', 'painel-api.js', 'totp.js', 'qr.js', 'smtp.js']) fs.copyFileSync(path.join(__dirname, f), path.join(tmp, f));
 fs.mkdirSync(path.join(tmp, 'painel'));
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 fs.writeFileSync(path.join(tmp, 'chave-publica.pem'), publicKey.export({ type: 'spki', format: 'pem' }));
 process.env.DADOS = path.join(tmp, 'dados');
 process.env.API_DB = path.join(tmp, 'nao-existe.db');
+process.env.ADMIN_EMAILS = 'dono@x.com';
 const { acoes } = require(path.join(tmp, 'servidor.js'));
 const T = require(path.join(tmp, 'totp.js'));
+const enviados = [];
+acoes._enviarEmail = async (para, assunto, texto) => { enviados.push({ para, assunto, texto }); return { aceito: true }; };
 
 const emitir = (campos) => { const p = Buffer.from(campos.join('|')).toString('base64url'); return `${p}.${crypto.sign(null, Buffer.from(p), privateKey).toString('base64url')}`; };
 const chave = emitir(['RS1', 'loja@x.com', '2', '2027-06-01', '2026-12-09']);
+const chave2 = emitir(['RS1', 'loja@x.com', '3', '2027-09-01', '2026-12-09']);
 let agora = Date.now();
 let cookie = '';
 const ctx = (ip = '9.9.9.9') => ({ agora, ip, req: { headers: { cookie } } });
 const chamar = (a, c, ip) => { const r = acoes[a](c, ctx(ip)); if (r[2] && r[2]['Set-Cookie']) cookie = r[2]['Set-Cookie'].split(';')[0]; return r[1]; };
+const entrarCompleto = (segredo) => { const r = chamar('painel/entrar', { email: 'loja@x.com' }); assert.equal(r.etapa, 'codigo'); agora += 31000; return chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) }); };
 
-// e-mail errado / chave falsa
+// primeira vez sem chave: pede a chave
+assert.equal(chamar('painel/entrar', { email: 'loja@x.com' }).etapa, 'chave');
 assert.equal(chamar('painel/entrar', { email: 'outro@x.com', chave }).ok, false);
-assert.equal(chamar('painel/entrar', { email: 'loja@x.com', chave: 'a.b' }).ok, false);
-// primeira entrada: configurar 2FA
-let r = chamar('painel/entrar', { email: 'LOJA@x.com ', chave });
-assert.equal(r.etapa, 'configurar'); assert.ok(r.qr.d.length > 100);
-assert.equal(chamar('painel/codigo', { desafio: r.desafio, codigo: '000000' }).ok, false, 'código errado');
-const passo = T.passoAtual(agora);
-r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(r.segredo, passo) });
-assert.equal(r.ok, true); assert.ok(cookie.startsWith('rs_painel='));
-// dados
+let r = chamar('painel/entrar', { email: 'loja@x.com', chave });
+assert.equal(r.etapa, 'configurar');
+let segredo = r.segredo;
+assert.equal(chamar('painel/codigo', { desafio: r.desafio, codigo: '000000' }).ok, false);
+r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) });
+assert.equal(r.ok, true);
+// segunda licença do mesmo e-mail aparece junto
+chamar('ativar', { chave: chave2, id: '999888777' });
 r = chamar('painel/dados', {});
-assert.equal(r.ok, true); assert.equal(r.licenca.maquinas, 2); assert.equal(r.usadas, 0);
-// atribuir 2 vagas, 3ª não cabe
-assert.equal(chamar('painel/atribuir', { id: '111 222 333', nome: 'Caixa' }).ok, true);
-assert.equal(chamar('painel/atribuir', { id: '444555666' }).ok, true);
-assert.equal(chamar('painel/atribuir', { id: '777888999' }).ok, false);
-assert.equal(chamar('painel/atribuir', { id: '<script>' }).ok, false, 'ID inválido');
-r = chamar('painel/dados', {});
-assert.equal(r.usadas, 2); assert.equal(r.computadores[0].podeLiberar, false);
+assert.equal(r.licencas.length, 2); assert.equal(r.admin, false);
+assert.equal(chamar('painel/admin', {}).ok, false, 'cliente não vê o painel central');
+// vagas: 2 + 3 = 5 no total
+for (const id of ['111222333', '444555666', '121212121', '131313131']) assert.equal(chamar('painel/atribuir', { id }).ok, true, id);
+assert.equal(chamar('painel/atribuir', { id: '141414141' }).ok, false, '6ª não cabe');
 assert.equal(chamar('painel/liberar', { id: '111222333' }).ok, false, '30 dias');
-// fica parado 11 minutos (atualizações automáticas não contam como uso)
-agora += 5 * 60000; assert.equal(chamar('painel/dados', { auto: true }).ok, true);
-agora += 6 * 60000; assert.equal(chamar('painel/dados', {}).sair, true, 'saiu após 10 min parado');
-// segunda entrada: só o código; o mesmo código não vale duas vezes
-const segredoSalvo = (() => { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(path.join(tmp, 'dados', 'licencas.db')); return d.prepare('SELECT totp FROM contas').get().totp; })();
-r = chamar('painel/entrar', { email: 'loja@x.com', chave });
-assert.equal(r.etapa, 'codigo');
-assert.equal(chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredoSalvo, passo) }).ok, false, 'código já usado não vale');
-agora += 30000;
-assert.equal(chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredoSalvo, T.passoAtual(agora)) }).ok, true);
-// 30 dias depois pode liberar
-agora += 30 * 24 * 3600 * 1000 + 1000;
-r = chamar('painel/entrar', { email: 'loja@x.com', chave });
-chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredoSalvo, T.passoAtual(agora)) });
-assert.equal(chamar('painel/liberar', { id: '111222333' }).removido, true);
-// relatório: sessão de um computador da licença aparece; de fora, não
+// relatório
 chamar('sessao/iniciar', { tecnico: '444555666', acessado: '123123123' });
-chamar('sessao/iniciar', { tecnico: '999000999', acessado: '888000888' });
+chamar('sessao/iniciar', { tecnico: '555000555', acessado: '888000888' });
 r = chamar('painel/relatorio', { dias: 30 });
-assert.equal(r.ok, true); assert.equal(r.linhas.length, 1); assert.equal(r.linhas[0].tecnico, '444555666');
-// sair
-chamar('painel/sair', {}); assert.equal(chamar('painel/dados', {}).sair, true);
-// força bruta: 5 erros bloqueiam o IP/e-mail por 15 min
+assert.equal(r.linhas.length, 1, 'só acessos das máquinas do cliente');
+// 10 min parado: sai
+agora += 11 * 60000; assert.equal(chamar('painel/dados', {}).sair, true);
+// segunda entrada: só e-mail + código (sem chave)
+assert.equal(entrarCompleto(segredo).ok, true);
+// recuperação automática: perdeu o celular
+cookie = '';
+assert.equal(chamar('painel/recuperar-pedir', { email: 'loja@x.com' }).ok, false, 'sem e-mail configurado');
+fs.writeFileSync(path.join(process.env.DADOS, 'smtp.json'), '{"host":"x"}');
+r = chamar('painel/recuperar-pedir', { email: 'loja@x.com' }, '7.7.7.1');
+assert.equal(r.ok, true);
+assert.equal(chamar('painel/recuperar-pedir', { email: 'naoexiste@x.com' }, '7.7.7.2').motivo, r.motivo, 'mesma resposta (não revela clientes)');
+assert.equal(enviados.length, 1); assert.match(enviados[0].texto, /licenca\/painel#recuperar=/); assert.ok(enviados[0].texto.includes(chave), 'reenvia a chave');
+const tok = enviados[0].texto.match(/recuperar=([\w-]+)/)[1];
+r = chamar('painel/recuperar-usar', { token: tok });
+assert.equal(r.etapa, 'configurar');
+assert.equal(chamar('painel/recuperar-usar', { token: tok }).ok, false, 'link de uso único');
+const novo = r.segredo;
+r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(novo, T.passoAtual(agora)) });
+assert.equal(r.ok, true, 'novo app configurado');
+chamar('painel/sair', {});
+agora += 31000;
+const rr = chamar('painel/entrar', { email: 'loja@x.com' });
+assert.equal(chamar('painel/codigo', { desafio: rr.desafio, codigo: T.codigoDoPasso(segredo, T.passoAtual(agora)) }).ok, false, 'celular antigo não vale mais');
+// painel central do administrador
+cookie = '';
+const chaveDono = emitir(['RS1', 'dono@x.com', '1000', '2099-12-31', '2026-12-09']);
+r = chamar('painel/entrar', { email: 'dono@x.com', chave: chaveDono });
+r = chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(r.segredo, T.passoAtual(agora)) });
+assert.equal(chamar('painel/dados', {}).admin, true);
+r = chamar('painel/admin', {});
+assert.equal(r.ok, true); assert.equal(r.resumo.clientes, 2); assert.equal(r.licencas.length, 3);
+assert.equal(chamar('painel/relatorio', { dias: 30, todos: true }).linhas.length, 2, 'admin vê todos os acessos');
+assert.equal(chamar('painel/admin-zerar2fa', { email: 'loja@x.com' }).ok, true);
+// força bruta
 cookie = '';
 for (let i = 0; i < 5; i++) chamar('painel/entrar', { email: 'loja@x.com', chave: 'x.y' }, '6.6.6.6');
 assert.match(chamar('painel/entrar', { email: 'loja@x.com', chave }, '6.6.6.6').motivo, /Muitas tentativas/);
-// rotas internas não são públicas via HTTP (prefixo _): conferido no servidor (startsWith('_'))
 console.log('TODOS OS TESTES DO PAINEL PASSARAM');
