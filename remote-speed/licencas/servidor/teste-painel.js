@@ -59,6 +59,11 @@ agora += 30 * 24 * 3600 * 1000 + 1000;
 r = chamar('painel/entrar', { email: 'loja@x.com', chave });
 chamar('painel/codigo', { desafio: r.desafio, codigo: T.codigoDoPasso(segredoSalvo, T.passoAtual(agora)) });
 assert.equal(chamar('painel/liberar', { id: '111222333' }).removido, true);
+// relatório: sessão de um computador da licença aparece; de fora, não
+chamar('sessao/iniciar', { tecnico: '444555666', acessado: '123123123' });
+chamar('sessao/iniciar', { tecnico: '999000999', acessado: '888000888' });
+r = chamar('painel/relatorio', { dias: 30 });
+assert.equal(r.ok, true); assert.equal(r.linhas.length, 1); assert.equal(r.linhas[0].tecnico, '444555666');
 // sair
 chamar('painel/sair', {}); assert.equal(chamar('painel/dados', {}).sair, true);
 // força bruta: 5 erros bloqueiam o IP/e-mail por 15 min

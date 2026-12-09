@@ -49,7 +49,7 @@ async function enviarCodigo(e, campo, msgId) {
   travar(e.target, false); $(campo).value = '';
   if (!j.ok) { if (j.reiniciar) { mostrar('tela-entrar'); return msg('m-entrar', j.motivo); } return msg(msgId, j.motivo); }
   $('chave').value = '';
-  await carregar(); mostrar('tela-painel'); iniciarRelogio();
+  await carregar(); await carregarRelatorio(); mostrar('tela-painel'); iniciarRelogio();
 }
 $('f-configurar').addEventListener('submit', (e) => enviarCodigo(e, 'cod1', 'm-configurar'));
 $('f-codigo').addEventListener('submit', (e) => enviarCodigo(e, 'cod2', 'm-codigo'));
@@ -102,9 +102,46 @@ $('f-atribuir').addEventListener('submit', async (e) => {
   await carregar();
 });
 
+
+// ---------- relatório de acessos
+let relLinhas = [];
+const horaBR = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const duracao = (m) => (m === null || m === undefined ? '—' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min');
+const quem = (id, nome) => (nome ? nome + ' (' + id + ')' : id);
+async function carregarRelatorio(auto) {
+  const j = await api('painel/relatorio', { dias: $('rel-dias').value, auto: !!auto });
+  if (!j.ok) return;
+  relLinhas = j.linhas;
+  $('rel-resumo').textContent = `${j.resumo.acessos} acesso(s) · ${duracao(j.resumo.minutos)} no total`;
+  const tb = $('rel-lista'); tb.textContent = '';
+  for (const l of j.linhas) {
+    const tr = document.createElement('tr');
+    celula(tr, horaBR(l.inicio));
+    celula(tr, l.emAndamento ? 'em andamento' : horaBR(l.fim));
+    celula(tr, duracao(l.minutos));
+    celula(tr, quem(l.tecnico, l.nomeTecnico));
+    celula(tr, quem(l.acessado, l.nomeAcessado));
+    const td = document.createElement('td'); const t = document.createElement('span');
+    t.className = 'tag' + (l.emAndamento ? ' agora' : l.tipo.startsWith('Grátis') ? ' gratis' : '');
+    t.textContent = l.emAndamento ? 'Agora' : l.tipo; td.appendChild(t); tr.appendChild(td);
+    tb.appendChild(tr);
+  }
+  $('rel-vazio').hidden = j.linhas.length > 0;
+}
+$('rel-dias').addEventListener('change', () => carregarRelatorio());
+$('rel-csv').addEventListener('click', () => {
+  const esc = (v) => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+  const linhas = [['Início', 'Fim', 'Minutos', 'ID de quem acessou', 'Nome de quem acessou', 'ID do computador acessado', 'Nome do computador acessado', 'Tipo']]
+    .concat(relLinhas.map((l) => [horaBR(l.inicio), l.emAndamento ? 'em andamento' : horaBR(l.fim), l.minutos, l.tecnico, l.nomeTecnico, l.acessado, l.nomeAcessado, l.tipo]));
+  const csv = '\ufeff' + linhas.map((r) => r.map(esc).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'relatorio-remote-speed.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+
 // atualiza o status online a cada 30 s (não conta como uso: o painel fecha após 10 min parado)
-function iniciarRelogio() { pararRelogio(); relogio = setInterval(() => carregar(true), 30000); }
+function iniciarRelogio() { pararRelogio(); relogio = setInterval(() => { carregar(true); carregarRelatorio(true); }, 30000); }
 function pararRelogio() { if (relogio) clearInterval(relogio); relogio = null; }
 
 // Ao abrir a página: se ainda houver sessão, vai direto ao painel
-(async () => { if (await carregar(false, true)) { mostrar('tela-painel'); iniciarRelogio(); } else mostrar('tela-entrar'); })();
+(async () => { if (await carregar(false, true)) { await carregarRelatorio(); mostrar('tela-painel'); iniciarRelogio(); } else mostrar('tela-entrar'); })();

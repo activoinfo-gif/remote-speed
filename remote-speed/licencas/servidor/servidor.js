@@ -29,8 +29,12 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sessoes (sid TEXT PRIMARY KEY, tecnico TEXT, acessado TEXT, inicio INTEGER,
     fim_max INTEGER, ilimitado INTEGER, encerrada INTEGER DEFAULT 0);
   CREATE INDEX IF NOT EXISTS sessoes_par ON sessoes (tecnico, acessado, inicio);
+  CREATE INDEX IF NOT EXISTS sessoes_inicio ON sessoes (inicio);
   CREATE TABLE IF NOT EXISTS registro (quando INTEGER, ip TEXT, acao TEXT, detalhe TEXT);
 `);
+
+// coluna nova (bancos já instalados são atualizados sem perder nada)
+try { db.exec('ALTER TABLE sessoes ADD COLUMN fim INTEGER'); } catch (e) { /* já existe */ }
 
 const q = {
   licenca: db.prepare('SELECT * FROM licencas WHERE hash=?'),
@@ -51,7 +55,7 @@ const q = {
   sessaoRecente: db.prepare(`SELECT * FROM sessoes WHERE tecnico=? AND acessado=? AND encerrada=0 AND inicio>? ORDER BY inicio DESC LIMIT 1`),
   sessao: db.prepare('SELECT * FROM sessoes WHERE sid=?'),
   novaSessao: db.prepare('INSERT INTO sessoes (sid,tecnico,acessado,inicio,fim_max,ilimitado) VALUES (?,?,?,?,?,?)'),
-  fecharSessao: db.prepare('UPDATE sessoes SET encerrada=1 WHERE sid=?'),
+  fecharSessao: db.prepare('UPDATE sessoes SET encerrada=1, fim=? WHERE sid=?'),
   log: db.prepare('INSERT INTO registro (quando,ip,acao,detalhe) VALUES (?,?,?,?)'),
   limpar: db.prepare('DELETE FROM sessoes WHERE inicio<?'),
 };
@@ -163,7 +167,7 @@ const acoes = {
     return transacao(() => {
       const s = q.sessao.get(String(sid || ''));
       if (!s || s.encerrada) return [200, { ok: true }];
-      q.fecharSessao.run(s.sid);
+      q.fecharSessao.run(ctx.agora, s.sid);
       if (!s.ilimitado && ctx.agora < s.fim_max) {
         const { t, a } = R.encerrarCedo(q.tec.get(s.tecnico), q.ace.get(s.acessado), ctx.agora);
         if (t) q.salvarTec.run(s.tecnico, t.ciclo_inicio, t.sessoes, t.liberado_em);
@@ -201,7 +205,7 @@ function excedeu(ip, agora) {
 setInterval(() => {
   const agora = Date.now();
   for (const [ip, j] of janelas) if (agora - j.inicio > R.MIN) janelas.delete(ip);
-  q.limpar.run(agora - 30 * 24 * 60 * R.MIN);
+  q.limpar.run(agora - 180 * 24 * 60 * R.MIN); // relatórios guardam 6 meses
 }, 5 * R.MIN).unref();
 
 function responder(res, status, corpo, extra) {

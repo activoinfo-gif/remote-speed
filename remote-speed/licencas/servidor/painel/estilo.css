@@ -37,3 +37,9 @@ code{background:#0d1124;padding:2px 6px;border-radius:6px;color:var(--agua)}
 .vazio{color:var(--suave);text-align:center;margin:16px 0 0}
 .rodape{color:var(--suave);font-size:12px;text-align:center}
 @media (max-width:700px){.tabela th:nth-child(4),.tabela td:nth-child(4),.tabela th:nth-child(5),.tabela td:nth-child(5){display:none}}
+.cab-relatorio{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+select{background:#0d1124;border:1px solid var(--borda);border-radius:10px;color:var(--texto);padding:9px 12px;font:inherit}
+.rolagem{overflow-x:auto}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:rgba(124,92,255,.18);color:#c4b5fd}
+.tag.gratis{background:rgba(245,158,11,.15);color:#fcd34d}
+.tag.agora{background:rgba(34,197,94,.15);color:#86efac}

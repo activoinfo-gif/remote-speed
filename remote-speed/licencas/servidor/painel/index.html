@@ -90,6 +90,23 @@
       </table>
       <p class="vazio" id="vazio" hidden>Nenhum computador ainda. Dê a primeira vaga acima.</p>
     </div>
+    <div class="cartao">
+      <div class="cab-relatorio">
+        <h2>Relatório de acessos</h2>
+        <div class="linha">
+          <select id="rel-dias"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option></select>
+          <button class="btn fantasma" id="rel-csv" type="button">Baixar planilha (CSV)</button>
+        </div>
+      </div>
+      <p class="sub" id="rel-resumo"></p>
+      <div class="rolagem">
+        <table class="tabela">
+          <thead><tr><th>Início</th><th>Fim</th><th>Duração</th><th>Quem acessou</th><th>Computador acessado</th><th>Tipo</th></tr></thead>
+          <tbody id="rel-lista"></tbody>
+        </table>
+      </div>
+      <p class="vazio" id="rel-vazio" hidden>Nenhum acesso neste período.</p>
+    </div>
     <p class="rodape">Por segurança, o painel fecha sozinho após 10 minutos sem uso.</p>
   </section>
 </main>

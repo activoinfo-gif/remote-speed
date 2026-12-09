@@ -174,6 +174,30 @@ module.exports = function criarPainel({ db, q, R, acoes, chavePublica }) {
     return acoes._liberarPorHash(s.lic, String(id || ''), ctx);
   };
 
+
+  // ---------- relatórios: acessos que envolveram computadores desta licença
+  const qRel = db.prepare(`SELECT s.inicio, s.fim, s.fim_max, s.ilimitado, s.encerrada, s.tecnico, s.acessado,
+      mt.nome AS nome_tecnico, ma.nome AS nome_acessado
+    FROM sessoes s
+    LEFT JOIN maquinas mt ON mt.id = s.tecnico AND mt.licenca_hash = ?
+    LEFT JOIN maquinas ma ON ma.id = s.acessado AND ma.licenca_hash = ?
+    WHERE s.inicio >= ? AND (mt.id IS NOT NULL OR ma.id IS NOT NULL)
+    ORDER BY s.inicio DESC LIMIT 1000`);
+  acoes['painel/relatorio'] = ({ dias, auto }, ctx) => {
+    const s = sessaoDe(ctx, !auto); if (!s) return semSessao;
+    const d = [7, 30, 90, 180].includes(Number(dias)) ? Number(dias) : 30;
+    const linhas = qRel.all(s.lic.hash, s.lic.hash, ctx.agora - d * 86400000).map((l) => {
+      const fim = l.fim || (l.ilimitado ? null : Math.min(l.fim_max, ctx.agora));
+      return {
+        inicio: l.inicio, fim, minutos: fim ? Math.max(0, Math.round((fim - l.inicio) / 60000)) : null,
+        tecnico: l.tecnico, nomeTecnico: l.nome_tecnico || '', acessado: l.acessado, nomeAcessado: l.nome_acessado || '',
+        tipo: l.ilimitado ? 'Sem limite' : 'Grátis (10 min)', emAndamento: !l.encerrada && (l.ilimitado || l.fim_max > ctx.agora),
+      };
+    });
+    const total = linhas.reduce((t, l) => t + (l.minutos || 0), 0);
+    return [200, { ok: true, dias: d, linhas, resumo: { acessos: linhas.length, minutos: total } }];
+  };
+
   // ---------- arquivos da página
   const DIR = path.join(__dirname, 'painel');
   const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon' };
