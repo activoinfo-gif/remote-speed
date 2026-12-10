@@ -2,7 +2,7 @@
 # Use uma conta Gmail com verificacao em 2 etapas e uma "senha de app" (myaccount.google.com/apppasswords).
 $ErrorActionPreference = 'Stop'
 $KEY = Join-Path $env:USERPROFILE 'Downloads\remote-speed.pem'
-$SRV = 'ubuntu@18.191.97.191'
+$SRV = 'ubuntu@13.185.215.54'
 Write-Host ''
 Write-Host 'E-mail que vai ENVIAR as mensagens de recuperacao (Gmail):' -ForegroundColor Cyan
 $u = (Read-Host 'Gmail').Trim()
