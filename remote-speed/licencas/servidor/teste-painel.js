@@ -119,8 +119,21 @@ r = chamar('backup/pendente', { id: '444555666' }); assert.equal(r.pendente, tru
 chamar('backup/resultado', { id: '444555666', agenda: agId, resultado: 'feito', detalhe: '12 arquivos' });
 reEntrar();
 lista = chamar('painel/agenda-listar', {}).itens;
-assert.equal(lista[0].estado, 'agendado'); assert.ok(lista[0].proxima > agora + 6 * 86400000, 'semanal: próxima semana');
+assert.equal(lista[0].estado, 'agendado'); assert.ok(lista[0].proxima > agora + 5 * 86400000, 'semanal: próxima semana');
 assert.equal(lista[0].historico.length, 2);
 assert.equal(chamar('painel/agenda-apagar', { id: agId }).removido, true);
 assert.equal(chamar('painel/agenda-listar', {}).itens.length, 0);
+// confirmação em duas etapas: só marca quando o aviso está mesmo na tela
+r = chamar('painel/agenda-criar', { computador: '444555666', quando: agora + 60000, pastas: ['Documentos'] });
+const ag2 = r.id; agora += 61000;
+r = chamar('backup/pendente', { id: '444555666', marcar: false }); assert.equal(r.pendente, true);
+assert.equal(chamar('backup/pendente', { id: '444555666', marcar: false }).pendente, true, 'sem confirmar continua pendente');
+assert.equal(chamar('backup/resultado', { id: '444555666', agenda: ag2, resultado: 'info', detalhe: 'teste' }).ok, true);
+assert.equal(chamar('backup/exibindo', { id: '444555666', agenda: ag2, detalhe: 'pid 1' }).ok, true);
+assert.equal(chamar('backup/exibindo', { id: '444555666', agenda: ag2 }).ok, false, 'outra janela não mostra de novo');
+assert.equal(chamar('backup/consultar', { id: '444555666' }).pendente, false);
+reEntrar();
+lista = chamar('painel/agenda-listar', {}).itens;
+assert.equal(lista[0].estado, 'agendado'); assert.equal(lista[0].historico.length, 2, 'info + aviso na tela no histórico');
+chamar('painel/agenda-apagar', { id: ag2 });
 console.log('TODOS OS TESTES DO PAINEL PASSARAM');

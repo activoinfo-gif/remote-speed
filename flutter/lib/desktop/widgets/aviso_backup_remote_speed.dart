@@ -3,6 +3,7 @@
 // Se houver, traz a janela para frente e pede autorização ao cliente.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show pid;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
@@ -13,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 const _kBase = 'https://remoto.rninfocell.com.br/licenca';
 Timer? _timer;
 bool _mostrando = false;
+final _jaAvisadoInvisivel = <dynamic>{};
 
 void iniciarAvisoBackup(BuildContext Function() contexto) {
   _timer?.cancel();
@@ -61,7 +63,7 @@ Future<void> _verificar(BuildContext Function() contexto) async {
   if (_mostrando) return;
   final id = (await bind.mainGetMyId()).replaceAll(' ', '');
   if (id.isEmpty) return;
-  final r = await _post('backup/pendente', {'id': id});
+  final r = await _post('backup/pendente', {'id': id, 'marcar': false});
   if (r == null || r['pendente'] != true) return;
   _mostrando = true;
   try {
@@ -71,11 +73,27 @@ Future<void> _verificar(BuildContext Function() contexto) async {
       await windowManager.show();
       await windowManager.focus();
     } catch (_) {}
+    var visivel = false;
+    try {
+      visivel = await windowManager.isVisible();
+    } catch (_) {}
+    final ctx = _contexto(contexto);
+    if (!visivel || ctx == null) {
+      if (!_jaAvisadoInvisivel.add(r['agenda'])) return;
+      await _post('backup/resultado', {
+        'id': id,
+        'agenda': r['agenda'],
+        'resultado': 'info',
+        'detalhe': 'janela nao ficou visivel (processo $pid, visivel=$visivel, tela=${ctx != null})',
+      });
+      return;
+    }
+    final ok = await _post('backup/exibindo',
+        {'id': id, 'agenda': r['agenda'], 'detalhe': 'processo $pid'});
+    if (ok == null || ok['ok'] != true) return;
     final pastas = (r['pastas'] as List).map((e) => e.toString()).toList();
     final nota = (r['nota'] ?? '').toString();
     final loja = (r['loja'] ?? '').toString();
-    final ctx = _contexto(contexto);
-    if (ctx == null) throw 'sem tela disponivel para o aviso';
     final resposta = await showDialog<bool>(
       context: ctx,
       barrierDismissible: false,

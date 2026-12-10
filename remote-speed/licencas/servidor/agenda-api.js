@@ -110,12 +110,13 @@ module.exports = function criarAgenda({ db, q, R, acoes, sessaoDe, semSessao }) 
   };
 
   // ---------- programa do computador do cliente
-  acoes['backup/pendente'] = ({ id }, ctx) => {
+  // marcar=false: o programa só confirma (backup/exibindo) depois que o aviso estiver mesmo na tela.
+  acoes['backup/pendente'] = ({ id, marcar }, ctx) => {
     if (!R.idValido(id)) return [400, { ok: false }];
     const it = a.pendente.get(String(id), ctx.agora);
     if (!it) return [200, { ok: true, pendente: false }];
     if (it.exibido_em && ctx.agora - it.exibido_em < SEM_RESPOSTA_MS) return [200, { ok: true, pendente: false }]; // já está na tela
-    a.exibir.run(ctx.agora, it.id);
+    if (marcar !== false) a.exibir.run(ctx.agora, it.id);
     const lic = q.licencaDaMaquina.get(it.computador);
     return [200, { ok: true, pendente: true, agenda: it.id, pastas: JSON.parse(it.pastas), nota: it.nota || '', loja: lic ? lic.email : '', tentativa: (it.tentativas || 0) + 1 }];
   };
@@ -126,10 +127,20 @@ module.exports = function criarAgenda({ db, q, R, acoes, sessaoDe, semSessao }) 
     const naTela = it && it.exibido_em && ctx.agora - it.exibido_em < SEM_RESPOSTA_MS;
     return [200, { ok: true, pendente: !!it && !naTela }];
   };
+  acoes['backup/exibindo'] = ({ id, agenda, detalhe }, ctx) => {
+    if (!R.idValido(id)) return [400, { ok: false }];
+    const it = a.um.get(Number(agenda));
+    if (!it || it.computador !== String(id) || !['agendado', 'adiado'].includes(it.estado)) return [404, { ok: false }];
+    if (it.exibido_em && ctx.agora - it.exibido_em < SEM_RESPOSTA_MS) return [409, { ok: false }]; // outra janela já mostrou
+    a.exibir.run(ctx.agora, it.id);
+    a.hist.run(it.id, ctx.agora, 'aviso na tela', limpa(detalhe, 200));
+    return [200, { ok: true }];
+  };
   acoes['backup/resultado'] = ({ id, agenda, resultado, detalhe }, ctx) => {
     if (!R.idValido(id)) return [400, { ok: false }];
     const it = a.um.get(Number(agenda));
     if (!it || it.computador !== String(id)) return [404, { ok: false }];
+    if (resultado === 'info') { a.hist.run(it.id, ctx.agora, 'info', limpa(detalhe, 200)); return [200, { ok: true }]; }
     if (!['autorizado', 'recusado', 'feito', 'falhou'].includes(resultado)) return [400, { ok: false }];
     if (resultado !== 'feito' && resultado !== 'falhou' && !['agendado', 'adiado'].includes(it.estado)) return [200, { ok: true }];
     registrar(it, resultado, detalhe, ctx.agora);
