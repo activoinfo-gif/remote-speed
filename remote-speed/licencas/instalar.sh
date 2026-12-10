@@ -49,7 +49,7 @@ fi
 sudo grep -c 'licencas/dados' $B >/dev/null && echo "   backup: ok" || echo "   AVISO: confira o backup (licencas nao incluidas)"
 
 sleep 2
-echo "   teste: $(curl -s https://$DOM/licenca/saude)"
-echo "   painel: $(curl -s -o /dev/null -w '%{http_code}' https://$DOM/licenca/painel)"
-echo "   teste: $(curl -s -X POST https://$DOM/licenca/status -d '{"id":"000000000"}')"
-curl -s https://$DOM/licenca/saude | grep -q licencas-remote-speed && echo LICENCAS_OK
+echo "   teste: $(curl -s -m 10 https://$DOM/licenca/saude)"
+echo "   painel: $(curl -s -m 10 -o /dev/null -w '%{http_code}' https://$DOM/licenca/painel)"
+echo "   teste: $(curl -s -m 10 -X POST https://$DOM/licenca/status -d '{"id":"000000000"}')"
+curl -s -m 10 https://$DOM/licenca/saude | grep -q licencas-remote-speed && echo LICENCAS_OK
