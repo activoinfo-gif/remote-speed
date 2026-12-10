@@ -16,8 +16,33 @@ bool _mostrando = false;
 
 void iniciarAvisoBackup(BuildContext Function() contexto) {
   _timer?.cancel();
-  Future.delayed(const Duration(seconds: 15), () => _verificar(contexto));
+  for (final seg in [2, 5, 10]) {
+    Future.delayed(Duration(seconds: seg), () => _verificar(contexto));
+  }
   _timer = Timer.periodic(const Duration(minutes: 1), (_) => _verificar(contexto));
+  // O ícone da bandeja traz a janela para frente quando há backup: confere na hora.
+  if (_ouvinte != null) windowManager.removeListener(_ouvinte!);
+  _ouvinte = _AoMostrarJanela(() => _verificar(contexto));
+  windowManager.addListener(_ouvinte!);
+}
+
+_AoMostrarJanela? _ouvinte;
+DateTime _ultimaPorJanela = DateTime(2000);
+
+class _AoMostrarJanela with WindowListener {
+  final void Function() aoMostrar;
+  _AoMostrarJanela(this.aoMostrar);
+  void _talvez() {
+    final agora = DateTime.now();
+    if (agora.difference(_ultimaPorJanela).inSeconds < 20) return;
+    _ultimaPorJanela = agora;
+    aoMostrar();
+  }
+
+  @override
+  void onWindowFocus() => _talvez();
+  @override
+  void onWindowRestore() => _talvez();
 }
 
 Future<Map<String, dynamic>?> _post(String rota, Map<String, dynamic> corpo) async {
@@ -42,6 +67,7 @@ Future<void> _verificar(BuildContext Function() contexto) async {
   try {
     try {
       if (await windowManager.isMinimized()) await windowManager.restore();
+      await windowManager.setAlwaysOnTop(true);
       await windowManager.show();
       await windowManager.focus();
     } catch (_) {}
@@ -108,6 +134,9 @@ Future<void> _verificar(BuildContext Function() contexto) async {
     });
   } finally {
     _mostrando = false;
+    try {
+      await windowManager.setAlwaysOnTop(false);
+    } catch (_) {}
   }
 }
 

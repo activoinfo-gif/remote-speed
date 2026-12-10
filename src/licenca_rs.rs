@@ -111,7 +111,7 @@ pub fn vigiar_backup_bandeja() {
             }
         };
         loop {
-            std::thread::sleep(Duration::from_secs(90));
+            std::thread::sleep(Duration::from_secs(60));
             let id = hbb_common::config::Config::get_id();
             if id.is_empty() {
                 continue;
