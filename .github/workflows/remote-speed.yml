@@ -56,6 +56,22 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Garantir o unzip (a imagem nova do Windows nao traz mais)
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null; then
+            mkdir -p "$HOME/bin-extra"
+            cat > "$HOME/bin-extra/unzip" <<'EOS'
+          #!/bin/bash
+          arq=""; dest="."
+          while [ $# -gt 0 ]; do case "$1" in -d) dest="$2"; shift 2;; -*) shift;; *) arq="${arq:-$1}"; shift;; esac; done
+          mkdir -p "$dest"
+          "/c/Program Files/7-Zip/7z.exe" x -y -o"$dest" "$arq" >/dev/null
+          EOS
+            chmod +x "$HOME/bin-extra/unzip"
+            cygpath -w "$HOME/bin-extra" >> "$GITHUB_PATH"
+          fi
+
       - name: Install flutter
         uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
