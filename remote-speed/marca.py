@@ -89,7 +89,7 @@ for f in sorted((RAIZ / "src/lang").glob("*.rs")):
     linhas = ler(f).split("\n")
     for i, l in enumerate(linhas):
         m = lin.match(l)
-        if m and "RustDesk" in m.group(2):
+        if m and "RustDesk" in m.group(2) and '"powered_by_me"' not in m.group(1):
             linhas[i] = m.group(1) + m.group(2).replace("RustDesk", NOME) + m.group(3)
     gravar(f, "\n".join(linhas))
 
@@ -100,29 +100,24 @@ troca(dsp, "launchUrlString('https://rustdesk.com/privacy.html');", f"launchUrlS
 troca(dsp, "launchUrlString('https://rustdesk.com');", f"launchUrlString('{SITE}/baixar/');")
 troca(dsp,
       "'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\\n$license'",
-      "'" + NOME + " © ${DateTime.now().toString().substring(0, 4)} " + EMPRESA + "\\n$license'")
-# Credito obrigatorio (AGPL) discreto, em letra pequena, no lugar do slogan
-troca(dsp,
-      """                          Text(
-                            translate('Slogan_tip'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )""",
-      """                          Text(
-                            'Código aberto (AGPL-3.0), derivado do RustDesk © Purslane Tech. Fonte: """ + CODIGO.replace("https://", "") + """',
-                            style: TextStyle(fontSize: 10, color: Colors.white70),
-                          )""")
+      "'" + NOME + " © ${DateTime.now().toString().substring(0, 4)} " + EMPRESA + "\\n"
+      "Este programa é uma versão modificada do RustDesk, Copyright © Purslane Tech Pte. Ltd.\\n"
+      "Modificado por " + EMPRESA + ". Distribuído sob a licença GNU AGPL-3.0.\\n"
+      "Código-fonte completo: " + CODIGO + "\\n$license'")
 troca("flutter/lib/desktop/pages/install_page.dart", "'https://rustdesk.com/privacy.html'", f"'{SITE}/baixar/'", todas=True)
 
 # 4b) Titulo da tela Sobre (a chave de traducao tem RustDesk no nome)
 troca(dsp, "translate('About RustDesk')", "'Sobre o " + NOME + "'")
 troca("flutter/lib/mobile/pages/settings_page.dart", "translate('About RustDesk')", "'Sobre o " + NOME + "'")
 
-# 4c) Tela de conexao: sem "Powered by RustDesk" (o credito fica na tela Sobre) e logo maior
-troca("flutter/lib/common.dart",
-      'Widget loadPowered(BuildContext context) {\n  if (bind.mainGetBuildinOption(key: "hide-powered-by-me") == \'Y\') {',
-      'Widget loadPowered(BuildContext context) {\n  if (true) {')
+# 4c) Tela de conexao: aviso de que e baseado no RustDesk (AGPL) e logo maior
+troca("src/lang/pt_BR.rs", '("powered_by_me", "Desenvolvido por RustDesk"),',
+      '("powered_by_me", "Versão modificada do RustDesk (AGPL-3.0) · código-fonte"),')
+troca("flutter/lib/common.dart", "launchUrl(Uri.parse('https://rustdesk.com'));", "launchUrl(Uri.parse('" + CODIGO + "'));")
+troca("flutter/lib/common.dart", "?.copyWith(fontSize: 9, decoration: TextDecoration.underline),",
+      "?.copyWith(fontSize: 11, decoration: TextDecoration.underline),")
+troca("flutter/lib/common.dart", "      child: Opacity(\n          opacity: 0.5,\n          child: Text(\n            translate(\"powered_by_me\"),",
+      "      child: Opacity(\n          opacity: 0.8,\n          child: Text(\n            translate(\"powered_by_me\"),")
 troca("flutter/lib/common.dart",
       "constraints: BoxConstraints(maxWidth: 300, maxHeight: 60),",
       "constraints: BoxConstraints(maxWidth: 360, maxHeight: 84),")
